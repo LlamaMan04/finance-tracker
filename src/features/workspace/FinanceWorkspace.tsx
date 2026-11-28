@@ -1,0 +1,379 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import type {
+  AccountDto,
+  BudgetAllocationDto,
+  BudgetDto,
+  BudgetSummaryDto,
+  CategoryDto,
+  FinanceSummaryDto,
+  TransactionAllocationInput,
+  TransactionDto,
+  TransactionHistoryInput,
+  TransferDto,
+} from "../../api/contracts";
+import { FinanceCommandClient } from "../../api/commandClient";
+import { AppShell } from "../../components/AppShell";
+import type { WorkspaceScreen } from "../../components/SidebarNav";
+import { AccountsScreen } from "../accounts/AccountsScreen";
+import { BudgetsScreen } from "../budgets/BudgetsScreen";
+import { CategoriesScreen } from "../categories/CategoriesScreen";
+import { OverviewScreen } from "../overview/OverviewScreen";
+import { TransactionsScreen } from "../transactions/TransactionsScreen";
+import { ErrorNotice } from "../../components/ErrorNotice";
+
+/** Reuses the narrow, typed Tauri client without storing protected values elsewhere. */
+const commandClient = new FinanceCommandClient();
+
+/** Defines the protected controls supplied by the profile/session shell. */
+interface FinanceWorkspaceProps {
+  profileId: string;
+  isWorking: boolean;
+  onLock: () => void;
+  onSwitchProfile: () => void;
+}
+
+/** Holds exactly the fields required by the transaction screen before command-boundary conversion. */
+type TransactionFormInput = Record<string, string | TransactionAllocationInput[]>;
+
+/** Owns shared protected workspace data while screens own their presentation and transient forms. */
+export function FinanceWorkspace({
+  profileId,
+  isWorking,
+  onLock,
+  onSwitchProfile,
+}: FinanceWorkspaceProps) {
+  const [activeScreen, setActiveScreen] = useState<WorkspaceScreen>("overview");
+  const [budgets, setBudgets] = useState<BudgetDto[]>([]);
+  const [categories, setCategories] = useState<CategoryDto[]>([]);
+  const [accounts, setAccounts] = useState<AccountDto[]>([]);
+  const [budgetAllocations, setBudgetAllocations] = useState<BudgetAllocationDto[]>([]);
+  const [financeSummary, setFinanceSummary] = useState<FinanceSummaryDto | null>(null);
+  const [budgetSummary, setBudgetSummary] = useState<BudgetSummaryDto | null>(null);
+  const [historyTransactions, setHistoryTransactions] = useState<TransactionDto[]>([]);
+  const [historyTotalCount, setHistoryTotalCount] = useState(0);
+  const [historyRequest, setHistoryRequest] = useState<TransactionHistoryInput>({
+    startsOn: null,
+    endsOn: null,
+    accountId: null,
+    categoryId: null,
+    entryType: null,
+    search: null,
+    page: 0,
+    pageSize: 20,
+  });
+  const [lastRecordedTransaction, setLastRecordedTransaction] = useState<TransactionDto | null>(
+    null,
+  );
+  const [lastRecordedTransfer, setLastRecordedTransfer] = useState<TransferDto | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  /** Reloads the protected reference data and active history query after an approved mutation. */
+  const refresh = useCallback(async () => {
+    const [nextBudgets, nextCategories, nextAccounts, nextAllocations, nextHistory, nextSummary] =
+      await Promise.all([
+        commandClient.listBudgets(),
+        commandClient.listCategories(),
+        commandClient.listAccounts(),
+        commandClient.listBudgetAllocations(),
+        commandClient.listTransactions(historyRequest),
+        commandClient.getFinanceSummary(),
+      ]);
+    setBudgets(nextBudgets);
+    setCategories(nextCategories);
+    setAccounts(nextAccounts);
+    setBudgetAllocations(nextAllocations);
+    setHistoryTransactions(nextHistory.transactions);
+    setHistoryTotalCount(nextHistory.totalCount);
+    setFinanceSummary(nextSummary);
+  }, [historyRequest]);
+
+  /** Loads a new Rust-authoritative history page without reproducing filtering in React. */
+  async function loadHistory(request: TransactionHistoryInput) {
+    const history = await commandClient.listTransactions(request);
+    setHistoryRequest(request);
+    setHistoryTransactions(history.transactions);
+    setHistoryTotalCount(history.totalCount);
+  }
+
+  useEffect(() => {
+    void refresh().catch(() => setErrorMessage("The operation could not be completed."));
+  }, [refresh]);
+
+  /** Performs one protected mutation and refreshes visible data only after it succeeds. */
+  async function mutate<T>(operation: () => Promise<T>): Promise<T> {
+    setIsSaving(true);
+    setErrorMessage(null);
+    try {
+      const result = await operation();
+      await refresh();
+      return result;
+    } catch {
+      setErrorMessage("The supplied value is invalid or the operation could not be completed.");
+      throw new Error("Protected mutation failed.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  /** Creates a budget from a short form and clears it after the backend accepts the request. */
+  function submitBudget(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    void mutate(async () => {
+      await commandClient.createBudget({
+        name: String(values.get("budgetName") ?? ""),
+        currency: String(values.get("budgetCurrency") ?? ""),
+      });
+      form.reset();
+    }).catch(() => undefined);
+  }
+  /** Creates a category while Rust remains the source of validation truth. */
+  function submitCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    void mutate(async () => {
+      await commandClient.createCategory({
+        name: String(values.get("categoryName") ?? ""),
+        categoryKind: String(values.get("categoryKind") ?? "") as "income" | "expense",
+        color: String(values.get("categoryColor") ?? "") || null,
+        sortOrder: Number(values.get("categorySort") ?? 0),
+      });
+      form.reset();
+    }).catch(() => undefined);
+  }
+  /** Creates an account with its exact opening minor-unit value. */
+  function submitAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    void mutate(async () => {
+      await commandClient.createAccount({
+        name: String(values.get("accountName") ?? ""),
+        accountType: String(values.get("accountType") ?? "") as AccountDto["accountType"],
+        currency: String(values.get("accountCurrency") ?? ""),
+        openingMinorUnits: String(values.get("openingMinorUnits") ?? ""),
+      });
+      form.reset();
+    }).catch(() => undefined);
+  }
+  /** Creates or replaces a category plan for one exact inclusive period. */
+  function submitAllocation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    void mutate(async () => {
+      await commandClient.upsertBudgetAllocation({
+        budgetId: String(values.get("allocationBudgetId") ?? ""),
+        categoryId: String(values.get("allocationCategoryId") ?? ""),
+        periodStartsOn: String(values.get("allocationPeriodStartsOn") ?? ""),
+        periodEndsOn: String(values.get("allocationPeriodEndsOn") ?? ""),
+        plannedMinorUnits: String(values.get("allocationPlannedMinorUnits") ?? ""),
+        notes: String(values.get("allocationNotes") ?? "") || null,
+      });
+      form.reset();
+    }).catch(() => undefined);
+  }
+  /** Requests a selected-period budget result without moving arithmetic to the frontend. */
+  function submitBudgetSummary(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    setErrorMessage(null);
+    void commandClient
+      .getBudgetSummary({
+        budgetId: String(values.get("summaryBudgetId") ?? ""),
+        periodStartsOn: String(values.get("summaryPeriodStartsOn") ?? ""),
+        periodEndsOn: String(values.get("summaryPeriodEndsOn") ?? ""),
+      })
+      .then(setBudgetSummary)
+      .catch(() =>
+        setErrorMessage("The supplied value is invalid or the operation could not be completed."),
+      );
+  }
+  /** Converts temporary transaction-form state into the narrow typed command input. */
+  async function createTransaction(input: TransactionFormInput) {
+    const transaction = await mutate(async () =>
+      commandClient.createTransaction({
+        accountId: String(input.accountId),
+        budgetId: String(input.budgetId) || null,
+        categoryId: String(input.categoryId) || null,
+        entryType: String(input.entryType) as "income" | "expense",
+        minorUnits: String(input.minorUnits),
+        currency: String(input.currency),
+        occurredOn: String(input.occurredOn),
+        payee: String(input.payee) || null,
+        description: String(input.description) || null,
+        notes: String(input.notes) || null,
+        allocations: input.allocations as TransactionAllocationInput[],
+      }),
+    );
+    setLastRecordedTransaction(transaction);
+    setLastRecordedTransfer(null);
+  }
+  /** Records a reviewed paired transfer only after an explicit confirmation. */
+  function submitTransfer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    if (!window.confirm("Record this transfer? It creates immutable entries in both accounts."))
+      return;
+    void mutate(async () => {
+      const transfer = await commandClient.createTransfer({
+        sourceAccountId: String(values.get("transferSourceAccountId") ?? ""),
+        destinationAccountId: String(values.get("transferDestinationAccountId") ?? ""),
+        minorUnits: String(values.get("transferMinorUnits") ?? ""),
+        currency: String(values.get("transferCurrency") ?? ""),
+        occurredOn: String(values.get("transferOccurredOn") ?? ""),
+      });
+      setLastRecordedTransfer(transfer);
+      setLastRecordedTransaction(null);
+      form.reset();
+    }).catch(() => undefined);
+  }
+  /** Creates a compensating immutable ledger entry after a user confirmation. */
+  function reverseTransaction(transaction: TransactionDto) {
+    if (window.confirm("Reverse this entry? This adds an immutable equal-and-opposite correction."))
+      void mutate(() => commandClient.reverseTransaction(transaction.id)).catch(() => undefined);
+  }
+  /** Keeps archival confirmation close to the action that changes future availability. */
+  function confirmArchive(label: string, archive: () => Promise<void>) {
+    if (window.confirm(`Archive ${label}? Historical records will be retained.`))
+      void mutate(archive).catch(() => undefined);
+  }
+  /** Retains current editing capabilities while a dedicated dialog workflow is delivered later. */
+  function editBudget(budget: BudgetDto) {
+    const name = window.prompt("Budget name", budget.name);
+    if (name !== null)
+      void mutate(() => commandClient.updateBudget({ id: budget.id, name })).catch(() => undefined);
+  }
+  /** Edits category display fields through existing Rust validation. */
+  function editCategory(category: CategoryDto) {
+    const name = window.prompt("Category name", category.name);
+    const categoryKind = window.prompt("Category kind: income or expense", category.categoryKind);
+    const color = window.prompt("Color label (optional)", category.color ?? "");
+    const sortOrder = window.prompt("Sort order", String(category.sortOrder));
+    if (name !== null && categoryKind !== null && color !== null && sortOrder !== null)
+      void mutate(() =>
+        commandClient.updateCategory({
+          id: category.id,
+          name,
+          categoryKind: categoryKind as "income" | "expense",
+          color: color || null,
+          sortOrder: Number(sortOrder),
+        }),
+      ).catch(() => undefined);
+  }
+  /** Edits mutable account display fields without rewriting an opening balance. */
+  function editAccount(account: AccountDto) {
+    const name = window.prompt("Account name", account.name);
+    const accountType = window.prompt("Account type", account.accountType);
+    if (name !== null && accountType !== null)
+      void mutate(() =>
+        commandClient.updateAccount({
+          id: account.id,
+          name,
+          accountType: accountType as AccountDto["accountType"],
+        }),
+      ).catch(() => undefined);
+  }
+
+  const disabled = isWorking || isSaving;
+  const activityMessage = lastRecordedTransaction
+    ? `Recorded ${lastRecordedTransaction.entryType} of ${lastRecordedTransaction.minorUnits} ${lastRecordedTransaction.currency} on ${lastRecordedTransaction.occurredOn}.`
+    : lastRecordedTransfer
+      ? `Transferred ${lastRecordedTransfer.destinationTransaction.minorUnits} ${lastRecordedTransfer.destinationTransaction.currency} on ${lastRecordedTransfer.destinationTransaction.occurredOn}.`
+      : null;
+  const screen =
+    activeScreen === "overview" ? (
+      <OverviewScreen
+        accounts={accounts}
+        budgets={budgets}
+        categories={categories}
+        financeSummary={financeSummary}
+        onNavigate={setActiveScreen}
+        transactions={historyTransactions}
+      />
+    ) : activeScreen === "transactions" ? (
+      <TransactionsScreen
+        accounts={accounts}
+        budgets={budgets}
+        categories={categories}
+        disabled={disabled}
+        lastRecordedMessage={activityMessage}
+        onCreateTransaction={createTransaction}
+        onFilterHistory={(request) =>
+          void loadHistory(request).catch(() =>
+            setErrorMessage("The operation could not be completed."),
+          )
+        }
+        onNextPage={() =>
+          void loadHistory({ ...historyRequest, page: historyRequest.page + 1 }).catch(() =>
+            setErrorMessage("The operation could not be completed."),
+          )
+        }
+        onPreviousPage={() =>
+          void loadHistory({ ...historyRequest, page: historyRequest.page - 1 }).catch(() =>
+            setErrorMessage("The operation could not be completed."),
+          )
+        }
+        onReverse={reverseTransaction}
+        onSubmitTransfer={submitTransfer}
+        request={historyRequest}
+        totalCount={historyTotalCount}
+        transactions={historyTransactions}
+      />
+    ) : activeScreen === "budgets" ? (
+      <BudgetsScreen
+        allocations={budgetAllocations}
+        budgets={budgets}
+        categories={categories}
+        disabled={disabled}
+        onArchive={(budget) =>
+          confirmArchive(budget.name, () => commandClient.archiveBudget(budget.id))
+        }
+        onEdit={editBudget}
+        onRemoveAllocation={(allocation) =>
+          confirmArchive("this plan", () => commandClient.removeBudgetAllocation(allocation.id))
+        }
+        onSubmitAllocation={submitAllocation}
+        onSubmitBudget={submitBudget}
+        onSubmitSummary={submitBudgetSummary}
+        summary={budgetSummary}
+      />
+    ) : activeScreen === "accounts" ? (
+      <AccountsScreen
+        accounts={accounts}
+        disabled={disabled}
+        onArchive={(account) =>
+          confirmArchive(account.name, () => commandClient.archiveAccount(account.id))
+        }
+        onEdit={editAccount}
+        onSubmit={submitAccount}
+      />
+    ) : (
+      <CategoriesScreen
+        categories={categories}
+        disabled={disabled}
+        onArchive={(category) =>
+          confirmArchive(category.name, () => commandClient.archiveCategory(category.id))
+        }
+        onEdit={editCategory}
+        onSubmit={submitCategory}
+      />
+    );
+  return (
+    <AppShell
+      activeScreen={activeScreen}
+      isWorking={disabled}
+      onLock={onLock}
+      onScreenChange={setActiveScreen}
+      onSwitchProfile={onSwitchProfile}
+      profileId={profileId}
+    >
+      <ErrorNotice message={errorMessage} />
+      {screen}
+    </AppShell>
+  );
+}

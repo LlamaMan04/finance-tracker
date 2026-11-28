@@ -1,4 +1,4 @@
-import { FinanceWorkspace } from "./FinanceWorkspace";
+import { FinanceWorkspace } from "../features/workspace/FinanceWorkspace";
 
 /** Defines the safe session data and lock action used by the unlocked overview. */
 interface ProfileOverviewProps {
