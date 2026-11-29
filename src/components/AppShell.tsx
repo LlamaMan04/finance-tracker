@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { SidebarNav, type WorkspaceScreen } from "./SidebarNav";
 
 /** Defines the protected application chrome displayed after a profile unlocks. */
@@ -22,6 +22,15 @@ export function AppShell({
   onSwitchProfile,
   profileId,
 }: AppShellProps) {
+  /** Controls the compact-screen navigation drawer without affecting desktop layout. */
+  const [isNavigationOpen, setIsNavigationOpen] = useState(false);
+
+  /** Changes screens and closes the navigation drawer after a mobile selection. */
+  function handleScreenChange(screen: WorkspaceScreen) {
+    onScreenChange(screen);
+    setIsNavigationOpen(false);
+  }
+
   return (
     <section className="app-shell" aria-label="Protected finance workspace">
       <header className="app-shell-header">
@@ -30,6 +39,15 @@ export function AppShell({
           <h1>Finance Tracker</h1>
         </div>
         <div className="workspace-actions">
+          <button
+            aria-controls="finance-workspace-navigation"
+            aria-expanded={isNavigationOpen}
+            className="nav-toggle"
+            onClick={() => setIsNavigationOpen((isOpen) => !isOpen)}
+            type="button"
+          >
+            {isNavigationOpen ? "Hide navigation" : "Show navigation"}
+          </button>
           <p className="active-profile">Profile: {profileId}</p>
           <button disabled={isWorking} onClick={onLock} type="button">
             Lock profile
@@ -45,7 +63,11 @@ export function AppShell({
         </div>
       </header>
       <div className="app-shell-body">
-        <SidebarNav activeScreen={activeScreen} onScreenChange={onScreenChange} />
+        <SidebarNav
+          activeScreen={activeScreen}
+          isOpen={isNavigationOpen}
+          onScreenChange={handleScreenChange}
+        />
         <main className="workspace-content">{children}</main>
       </div>
     </section>

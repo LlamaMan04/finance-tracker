@@ -13,13 +13,18 @@ const navigationItems: Array<{ id: WorkspaceScreen; label: string }> = [
 /** Defines sidebar navigation state controlled by the authenticated workspace. */
 interface SidebarNavProps {
   activeScreen: WorkspaceScreen;
+  isOpen: boolean;
   onScreenChange: (screen: WorkspaceScreen) => void;
 }
 
 /** Renders screen navigation as buttons rather than ARIA tabs because each item is an app view. */
-export function SidebarNav({ activeScreen, onScreenChange }: SidebarNavProps) {
+export function SidebarNav({ activeScreen, isOpen, onScreenChange }: SidebarNavProps) {
   return (
-    <nav aria-label="Finance workspace" className="sidebar-nav">
+    <nav
+      aria-label="Finance workspace"
+      className={isOpen ? "sidebar-nav sidebar-nav-open" : "sidebar-nav"}
+      id="finance-workspace-navigation"
+    >
       {navigationItems.map((item) => (
         <button
           aria-current={activeScreen === item.id ? "page" : undefined}

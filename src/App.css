@@ -23,9 +23,11 @@ body {
 }
 .container {
   display: grid;
+  width: 100%;
   min-height: 100vh;
+  height: 100vh;
   place-items: center;
-  padding: 2rem;
+  padding: 0;
 }
 .profile-card {
   width: min(100%, 32rem);
@@ -145,7 +147,11 @@ button:disabled {
 }
 
 .app-shell {
+  display: flex;
+  flex-direction: column;
   width: min(100%, 90rem);
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid #c8d8d1;
   border-radius: 1rem;
@@ -166,7 +172,8 @@ button:disabled {
 }
 .app-shell-body {
   display: grid;
-  min-height: min(44rem, calc(100vh - 4rem));
+  flex: 1;
+  min-height: 0;
   grid-template-columns: 13rem minmax(0, 1fr);
 }
 .workspace-actions,
@@ -189,6 +196,9 @@ button:disabled {
 .record-actions button,
 .quick-actions button {
   margin-top: 0;
+}
+.nav-toggle {
+  display: none;
 }
 .active-profile {
   margin: 0;
@@ -222,6 +232,8 @@ button:disabled {
 }
 .workspace-content {
   min-width: 0;
+  min-height: 0;
+  overflow: auto;
   padding: clamp(1rem, 3vw, 2rem);
   background: #edf3f0;
 }
@@ -341,18 +353,16 @@ fieldset {
     flex-direction: column;
   }
   .app-shell-body {
-    display: block;
+    grid-template-columns: minmax(0, 1fr);
   }
   .sidebar-nav {
-    display: flex;
-    overflow-x: auto;
-    padding: 0.75rem;
-    border-right: 0;
-    border-bottom: 1px solid #c8d8d1;
+    display: none;
   }
-  .nav-button {
-    width: auto;
-    white-space: nowrap;
+  .sidebar-nav-open {
+    display: grid;
+  }
+  .nav-toggle {
+    display: inline-block;
   }
   .screen-grid,
   .summary-grid,
@@ -369,9 +379,6 @@ fieldset {
 }
 
 @media (max-width: 36rem) {
-  .container {
-    padding: 0;
-  }
   .profile-card,
   .app-shell {
     min-height: 100vh;
