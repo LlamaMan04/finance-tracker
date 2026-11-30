@@ -41,6 +41,7 @@ impl BudgetAllocationRepository {
         period_starts_on: &str,
         period_ends_on: &str,
         planned_minor_units: i64,
+        currency: &str,
         notes: Option<&str>,
     ) -> Result<BudgetAllocationDto, ApplicationError> {
         let budget_id = BudgetId::parse(budget_id)?;
@@ -54,7 +55,11 @@ impl BudgetAllocationRepository {
         let id = new_id();
 
         database.in_transaction(|transaction| {
-            let category_kind = validate_active_references(transaction, scope, &budget_id, &category_id)?;
+            let (category_kind, budget_currency) =
+                validate_active_references(transaction, scope, &budget_id, &category_id)?;
+            if budget_currency != currency {
+                return Err(ApplicationError::validation());
+            }
             validate_planned_amount_kind(&category_kind, planned_minor_units)?;
             transaction
                 .execute(
@@ -102,16 +107,15 @@ fn validate_active_references(
     scope: &ProfileScope,
     budget_id: &BudgetId,
     category_id: &CategoryId,
-) -> Result<String, ApplicationError> {
-    let budget_is_active = transaction
+) -> Result<(String, String), ApplicationError> {
+    let budget = transaction
         .query_row(
-            "SELECT is_archived FROM budgets WHERE profile_id = ?1 AND id = ?2",
+            "SELECT currency, is_archived FROM budgets WHERE profile_id = ?1 AND id = ?2",
             params![scope.profile_id().as_str(), budget_id.as_str()],
-            |row| row.get::<_, i64>(0),
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
         )
-        .map_err(|_| ApplicationError::not_found())?
-        == 0;
-    if !budget_is_active {
+        .map_err(|_| ApplicationError::not_found())?;
+    if budget.1 != 0 {
         return Err(ApplicationError::validation());
     }
 
@@ -126,7 +130,7 @@ fn validate_active_references(
         return Err(ApplicationError::validation());
     }
 
-    Ok(category.0)
+    Ok((category.0, budget.0))
 }
 
 /// Rejects zero plans so each persisted record has financial meaning.
@@ -245,6 +249,7 @@ mod tests {
             "2026-01-01",
             "2026-01-31",
             -50_000,
+            "USD",
             Some("initial plan"),
         )
         .expect("plan creates");
@@ -256,6 +261,7 @@ mod tests {
             "2026-01-01",
             "2026-01-31",
             -55_000,
+            "USD",
             None,
         )
         .expect("plan replaces");
@@ -291,6 +297,7 @@ mod tests {
             "2026-02-01",
             "2026-01-31",
             -1,
+            "USD",
             None,
         )
         .expect_err("period order is validated");
@@ -302,6 +309,7 @@ mod tests {
             "2026-01-01",
             "2026-01-31",
             1,
+            "USD",
             None,
         )
         .expect_err("expense plans are negative");
@@ -315,6 +323,7 @@ mod tests {
             "2026-01-01",
             "2026-01-31",
             -1,
+            "USD",
             None,
         )
         .expect_err("archived categories cannot receive a new plan");
@@ -329,6 +338,7 @@ mod tests {
             "2026-01-01",
             "2026-01-31",
             -1,
+            "USD",
             None,
         )
         .expect_err("other profile cannot use these records");

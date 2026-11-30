@@ -188,7 +188,10 @@ export interface BudgetAllocationInput {
   categoryId: string;
   periodStartsOn: string;
   periodEndsOn: string;
-  plannedMinorUnits: string;
+  /** Supplies a plain decimal amount for Rust to convert exactly. */
+  plannedAmount: string;
+  /** Supplies the selected budget currency for Rust-side conversion. */
+  currency: string;
   notes: string | null;
 }
 /** Carries category fields directly to the Rust command boundary. */
@@ -207,7 +210,8 @@ export interface AccountInput {
   name: string;
   accountType: AccountDto["accountType"];
   currency: string;
-  openingMinorUnits: string;
+  /** Supplies a plain decimal opening balance for Rust to convert exactly. */
+  openingAmount: string;
 }
 /** Carries mutable account display fields. */
 export interface AccountUpdateInput {
@@ -292,8 +296,8 @@ export interface TransactionAllocationDto {
 export interface TransactionAllocationInput {
   /** Identifies an active category of the same kind as the transaction. */
   categoryId: string;
-  /** Supplies a signed portion in the same direction as the transaction. */
-  minorUnits: string;
+  /** Supplies a signed plain-decimal portion for Rust to convert exactly. */
+  amount: string;
 }
 
 /** Carries untrusted income or expense data to the Rust command boundary. */
@@ -306,8 +310,8 @@ export interface TransactionInput {
   categoryId: string | null;
   /** Restricts the initial ledger slice to income and expense facts. */
   entryType: "income" | "expense";
-  /** Stores an exact signed minor-unit amount without JavaScript number conversion. */
-  minorUnits: string;
+  /** Supplies a signed plain-decimal amount for Rust to convert exactly. */
+  amount: string;
   /** Supplies the account's uppercase ISO-style currency code. */
   currency: string;
   /** Supplies a canonical local calendar date. */
@@ -326,8 +330,10 @@ export interface TransactionInput {
 export interface TransactionEditInput {
   /** Identifies the original income or expense entry. */
   transactionId: string;
-  /** Supplies the corrected signed total in the original entry's currency. */
-  adjustedMinorUnits: string;
+  /** Supplies the corrected signed plain-decimal total for Rust to convert exactly. */
+  adjustedAmount: string;
+  /** Supplies the original entry currency for Rust-side conversion. */
+  currency: string;
   /** Supplies the corrected direct category when the entry is not split. */
   categoryId: string | null;
   /** Supplies corrected optional counterparty text. */
@@ -362,8 +368,8 @@ export interface TransferInput {
   sourceAccountId: string;
   /** Identifies the account to which the amount is credited. */
   destinationAccountId: string;
-  /** Stores the positive exact minor-unit amount without JavaScript numeric conversion. */
-  minorUnits: string;
+  /** Supplies a positive plain-decimal amount for Rust to convert exactly. */
+  amount: string;
   /** Supplies the accounts' shared uppercase ISO-style currency code. */
   currency: string;
   /** Supplies the canonical local calendar date. */

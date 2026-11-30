@@ -24,7 +24,6 @@ import { SettingsScreen } from "../settings/SettingsScreen";
 import { TransactionsScreen } from "../transactions/TransactionsScreen";
 import { ErrorNotice } from "../../components/ErrorNotice";
 import { useThemePreference } from "../../state/useThemePreference";
-import { moneyAmountToMinorUnits } from "../accounts/formatMoney";
 
 /** Reuses the narrow, typed Tauri client without storing protected values elsewhere. */
 const commandClient = new FinanceCommandClient();
@@ -197,7 +196,7 @@ export function FinanceWorkspace({
       form.reset();
     }).catch(() => undefined);
   }
-  /** Creates an account with its exact opening minor-unit value. */
+  /** Creates an account while Rust converts its plain-decimal opening amount exactly. */
   function submitAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -207,10 +206,7 @@ export function FinanceWorkspace({
         name: String(values.get("accountName") ?? ""),
         accountType: String(values.get("accountType") ?? "") as AccountDto["accountType"],
         currency: String(values.get("accountCurrency") ?? ""),
-        openingMinorUnits: moneyAmountToMinorUnits(
-          String(values.get("openingAmount") ?? ""),
-          String(values.get("accountCurrency") ?? ""),
-        ),
+        openingAmount: String(values.get("openingAmount") ?? ""),
       });
       form.reset();
     }).catch(() => undefined);
@@ -226,11 +222,10 @@ export function FinanceWorkspace({
         categoryId: String(values.get("allocationCategoryId") ?? ""),
         periodStartsOn: String(values.get("allocationPeriodStartsOn") ?? ""),
         periodEndsOn: String(values.get("allocationPeriodEndsOn") ?? ""),
-        plannedMinorUnits: moneyAmountToMinorUnits(
-          String(values.get("allocationPlannedAmount") ?? ""),
+        plannedAmount: String(values.get("allocationPlannedAmount") ?? ""),
+        currency:
           budgets.find((budget) => budget.id === String(values.get("allocationBudgetId") ?? ""))
             ?.currency ?? "USD",
-        ),
         notes: String(values.get("allocationNotes") ?? "") || null,
       });
       form.reset();
@@ -260,7 +255,7 @@ export function FinanceWorkspace({
         budgetId: String(input.budgetId) || null,
         categoryId: String(input.categoryId) || null,
         entryType: String(input.entryType) as "income" | "expense",
-        minorUnits: moneyAmountToMinorUnits(String(input.amount), String(input.currency)),
+        amount: String(input.amount),
         currency: String(input.currency),
         occurredOn: String(input.occurredOn),
         payee: String(input.payee) || null,
@@ -268,7 +263,7 @@ export function FinanceWorkspace({
         notes: String(input.notes) || null,
         allocations: (input.allocations as TransactionAllocationInput[]).map((allocation) => ({
           ...allocation,
-          minorUnits: moneyAmountToMinorUnits(allocation.minorUnits, String(input.currency)),
+          amount: allocation.amount,
         })),
       }),
     );
@@ -286,10 +281,7 @@ export function FinanceWorkspace({
       const transfer = await commandClient.createTransfer({
         sourceAccountId: String(values.get("transferSourceAccountId") ?? ""),
         destinationAccountId: String(values.get("transferDestinationAccountId") ?? ""),
-        minorUnits: moneyAmountToMinorUnits(
-          String(values.get("transferAmount") ?? ""),
-          String(values.get("transferCurrency") ?? ""),
-        ),
+        amount: String(values.get("transferAmount") ?? ""),
         currency: String(values.get("transferCurrency") ?? ""),
         occurredOn: String(values.get("transferOccurredOn") ?? ""),
       });

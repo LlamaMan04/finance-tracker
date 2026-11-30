@@ -281,6 +281,8 @@ pub struct AdjustTransactionRequest {
     pub transaction_id: String,
     /// Holds the corrected signed total in the original entry's currency.
     pub adjusted_minor_units: i64,
+    /// Holds the asserted currency used to parse the corrected decimal amount.
+    pub currency: String,
     /// Holds the corrected direct category when the entry is not split.
     pub category_id: Option<String>,
     /// Holds the corrected optional counterparty text.

@@ -75,6 +75,9 @@ impl FinanceRepository {
                 params![scope.profile_id().as_str(), transaction_id.as_str()], transaction_from_row,
             ).map_err(|_| ApplicationError::not_found())?;
             if !matches!(original.entry_type.as_str(), "income" | "expense") { return Err(ApplicationError::validation()); }
+            if original.currency != request.currency {
+                return Err(ApplicationError::validation());
+            }
             let effective = effective_transaction(transaction, scope, original.clone())?
                 .ok_or_else(ApplicationError::conflict)?;
             validate_entry_amount(&original.entry_type, request.adjusted_minor_units)?;

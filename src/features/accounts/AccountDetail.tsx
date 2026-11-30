@@ -12,7 +12,6 @@ import {
   formatAccountType,
   formatMinorAmount,
   formatMinorCurrency,
-  moneyAmountToMinorUnits,
 } from "./formatMoney";
 
 /** Renders one selected account with its server-filtered transaction page. */
@@ -331,17 +330,12 @@ function TransactionAdjustmentForm({
     const values = new FormData(event.currentTarget);
     const allocations = transaction.allocations.map((_, index) => ({
       categoryId: String(values.get(`allocationCategoryId-${index}`) ?? ""),
-      minorUnits: moneyAmountToMinorUnits(
-        String(values.get(`allocationAmount-${index}`) ?? ""),
-        transaction.currency,
-      ),
+      amount: String(values.get(`allocationAmount-${index}`) ?? ""),
     }));
     void onSubmit({
       transactionId: transaction.id,
-      adjustedMinorUnits: moneyAmountToMinorUnits(
-        String(values.get("adjustedAmount") ?? ""),
-        transaction.currency,
-      ),
+      adjustedAmount: String(values.get("adjustedAmount") ?? ""),
+      currency: transaction.currency,
       categoryId: hasAllocations ? null : String(values.get("adjustmentCategoryId") ?? "") || null,
       payee: String(values.get("adjustmentPayee") ?? "") || null,
       description: String(values.get("adjustmentDescription") ?? "") || null,

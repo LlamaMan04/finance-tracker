@@ -436,6 +436,7 @@ mod tests {
             "2024-02-01",
             "2024-02-29",
             -1_000,
+            "USD",
             None,
         )
         .expect("plan is created");
@@ -509,6 +510,7 @@ mod tests {
             AdjustTransactionRequest {
                 transaction_id: original.id,
                 adjusted_minor_units: -1_200,
+                currency: "USD".to_owned(),
                 category_id: Some(dining.id.clone()),
                 payee: None,
                 description: None,

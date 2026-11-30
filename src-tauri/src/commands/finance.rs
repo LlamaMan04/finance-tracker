@@ -9,6 +9,7 @@ use crate::application::use_cases::{
     AdjustTransactionRequest, TransactionAllocationRequest, TransactionHistoryRequest,
 };
 use crate::commands::safe_error;
+use crate::domain::{CurrencyCode, Money};
 use crate::infrastructure::budget_allocation_repository::BudgetAllocationRepository;
 use crate::infrastructure::calculation_repository::CalculationRepository;
 use crate::infrastructure::finance_repository::FinanceRepository;
@@ -41,7 +42,8 @@ pub struct BudgetAllocationInput {
     pub category_id: String,
     pub period_starts_on: String,
     pub period_ends_on: String,
-    pub planned_minor_units: String,
+    pub planned_amount: String,
+    pub currency: String,
     pub notes: Option<String>,
 }
 
@@ -73,7 +75,7 @@ pub struct AccountInput {
     pub name: String,
     pub account_type: String,
     pub currency: String,
-    pub opening_minor_units: String,
+    pub opening_amount: String,
 }
 
 /// Accepts the mutable display fields of an existing account.
@@ -93,7 +95,7 @@ pub struct TransactionInput {
     pub budget_id: Option<String>,
     pub category_id: Option<String>,
     pub entry_type: String,
-    pub minor_units: String,
+    pub amount: String,
     pub currency: String,
     pub occurred_on: String,
     pub payee: Option<String>,
@@ -107,7 +109,7 @@ pub struct TransactionInput {
 #[serde(rename_all = "camelCase")]
 pub struct TransactionAllocationInput {
     pub category_id: String,
-    pub minor_units: String,
+    pub amount: String,
 }
 
 /// Accepts replacement values while the backend retains immutable adjustment audit metadata.
@@ -115,7 +117,8 @@ pub struct TransactionAllocationInput {
 #[serde(rename_all = "camelCase")]
 pub struct TransactionAdjustmentInput {
     pub transaction_id: String,
-    pub adjusted_minor_units: String,
+    pub adjusted_amount: String,
+    pub currency: String,
     pub category_id: Option<String>,
     pub payee: Option<String>,
     pub description: Option<String>,
@@ -130,7 +133,7 @@ pub struct TransactionAdjustmentInput {
 pub struct TransferInput {
     pub source_account_id: String,
     pub destination_account_id: String,
-    pub minor_units: String,
+    pub amount: String,
     pub currency: String,
     pub occurred_on: String,
 }
@@ -254,10 +257,7 @@ pub fn upsert_budget_allocation(
     service: State<'_, LocalProfileService>,
     request: BudgetAllocationInput,
 ) -> Result<BudgetAllocationDto, ApplicationError> {
-    let planned_minor_units = request
-        .planned_minor_units
-        .parse::<i64>()
-        .map_err(|_| safe_error(ApplicationError::validation()))?;
+    let planned_minor_units = parse_decimal_amount(&request.planned_amount, &request.currency)?;
     service
         .with_active_profile(|scope, database| {
             BudgetAllocationRepository::upsert(
@@ -268,6 +268,7 @@ pub fn upsert_budget_allocation(
                 &request.period_starts_on,
                 &request.period_ends_on,
                 planned_minor_units,
+                &request.currency,
                 request.notes.as_deref(),
             )
         })
@@ -367,10 +368,7 @@ pub fn create_account(
     service: State<'_, LocalProfileService>,
     request: AccountInput,
 ) -> Result<AccountDto, ApplicationError> {
-    let opening_minor_units = request
-        .opening_minor_units
-        .parse::<i64>()
-        .map_err(|_| safe_error(ApplicationError::validation()))?;
+    let opening_minor_units = parse_decimal_amount(&request.opening_amount, &request.currency)?;
     service
         .with_active_profile(|scope, database| {
             FinanceRepository::create_account(
@@ -423,19 +421,14 @@ pub fn create_transaction(
     service: State<'_, LocalProfileService>,
     request: TransactionInput,
 ) -> Result<TransactionDto, ApplicationError> {
-    let minor_units = request
-        .minor_units
-        .parse::<i64>()
-        .map_err(|_| safe_error(ApplicationError::validation()))?;
+    let minor_units = parse_decimal_amount(&request.amount, &request.currency)?;
     // Parse every exact integer before opening the database transaction so malformed UI input
     // cannot create a partial ledger record.
     let allocations = request
         .allocations
         .into_iter()
         .map(|allocation| {
-            allocation
-                .minor_units
-                .parse::<i64>()
+            parse_decimal_amount(&allocation.amount, &request.currency)
                 .map(|minor_units| TransactionAllocationRequest {
                     category_id: allocation.category_id,
                     minor_units,
@@ -471,10 +464,7 @@ pub fn create_transfer(
     request: TransferInput,
 ) -> Result<TransferDto, ApplicationError> {
     // Parses the exact amount before the repository opens its all-or-nothing write transaction.
-    let minor_units = request
-        .minor_units
-        .parse::<i64>()
-        .map_err(|_| safe_error(ApplicationError::validation()))?;
+    let minor_units = parse_decimal_amount(&request.amount, &request.currency)?;
     service
         .with_active_profile(|scope, database| {
             TransferRepository::create(
@@ -537,17 +527,12 @@ pub fn adjust_transaction(
     request: TransactionAdjustmentInput,
 ) -> Result<(), ApplicationError> {
     // Parses every exact integer before the protected write transaction begins.
-    let adjusted_minor_units = request
-        .adjusted_minor_units
-        .parse::<i64>()
-        .map_err(|_| safe_error(ApplicationError::validation()))?;
+    let adjusted_minor_units = parse_decimal_amount(&request.adjusted_amount, &request.currency)?;
     let allocations = request
         .allocations
         .into_iter()
         .map(|allocation| {
-            allocation
-                .minor_units
-                .parse::<i64>()
+            parse_decimal_amount(&allocation.amount, &request.currency)
                 .map(|minor_units| TransactionAllocationRequest {
                     category_id: allocation.category_id,
                     minor_units,
@@ -558,6 +543,7 @@ pub fn adjust_transaction(
     let adjustment = AdjustTransactionRequest {
         transaction_id: request.transaction_id,
         adjusted_minor_units,
+        currency: request.currency,
         category_id: request.category_id,
         payee: request.payee,
         description: request.description,
@@ -573,4 +559,10 @@ pub fn adjust_transaction(
         })
         .map(|_| ())
         .map_err(safe_error)
+}
+
+/// Parses a plain-decimal command value into exact minor units for its declared currency.
+fn parse_decimal_amount(amount: &str, currency: &str) -> Result<i64, ApplicationError> {
+    let currency = CurrencyCode::parse(currency)?;
+    Ok(Money::parse_decimal(amount, currency)?.minor_units())
 }

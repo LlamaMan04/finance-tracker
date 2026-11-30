@@ -37,10 +37,7 @@ export function TransactionEntryForm({
 
   /** Adds one temporary split without performing financial calculations in React. */
   function addSplit() {
-    setAllocationRows((rows) => [
-      ...rows,
-      { id: crypto.randomUUID(), categoryId: "", minorUnits: "" },
-    ]);
+    setAllocationRows((rows) => [...rows, { id: crypto.randomUUID(), categoryId: "", amount: "" }]);
   }
   /** Submits form fields with exact amount strings and clear temporary split state after success. */
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -59,7 +56,7 @@ export function TransactionEntryForm({
       description: String(values.get("transactionDescription") ?? ""),
       notes: String(values.get("transactionNotes") ?? ""),
       allocations: isSplit
-        ? allocationRows.map(({ categoryId, minorUnits }) => ({ categoryId, minorUnits }))
+        ? allocationRows.map(({ categoryId, amount }) => ({ categoryId, amount }))
         : [],
     })
       .then(() => {
@@ -165,13 +162,13 @@ export function TransactionEntryForm({
                     setAllocationRows((rows) =>
                       rows.map((candidate) =>
                         candidate.id === row.id
-                          ? { ...candidate, minorUnits: event.currentTarget.value }
+                          ? { ...candidate, amount: event.currentTarget.value }
                           : candidate,
                       ),
                     )
                   }
                   required
-                  value={row.minorUnits}
+                  value={row.amount}
                 />
                 <button
                   className="secondary-button"

@@ -424,6 +424,7 @@ fn adjusts_an_entry_with_a_single_auditable_delta() {
         AdjustTransactionRequest {
             transaction_id: original.id.clone(),
             adjusted_minor_units: -1_200,
+            currency: "USD".to_owned(),
             category_id: Some(dining.id.clone()),
             payee: Some("Restaurant".to_owned()),
             description: Some("Corrected receipt".to_owned()),
@@ -439,6 +440,7 @@ fn adjusts_an_entry_with_a_single_auditable_delta() {
         AdjustTransactionRequest {
             transaction_id: original.id.clone(),
             adjusted_minor_units: -1_100,
+            currency: "USD".to_owned(),
             category_id: None,
             payee: None,
             description: None,
@@ -510,6 +512,7 @@ fn lists_effective_transactions_without_corrections_or_reversals() {
         AdjustTransactionRequest {
             transaction_id: adjusted.id.clone(),
             adjusted_minor_units: -1_200,
+            currency: "USD".to_owned(),
             category_id: Some(dining.id.clone()),
             payee: Some("Restaurant".to_owned()),
             description: None,
@@ -525,6 +528,7 @@ fn lists_effective_transactions_without_corrections_or_reversals() {
         AdjustTransactionRequest {
             transaction_id: adjusted.id.clone(),
             adjusted_minor_units: -1_100,
+            currency: "USD".to_owned(),
             category_id: Some(groceries.id.clone()),
             payee: Some("Corner market".to_owned()),
             description: None,

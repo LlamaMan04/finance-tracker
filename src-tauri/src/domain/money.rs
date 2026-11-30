@@ -23,6 +23,19 @@ impl CurrencyCode {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// Returns the supported currency's number of decimal places for exact input conversion.
+    pub fn fraction_digits(&self) -> Result<u32, ApplicationError> {
+        let digits = match self.as_str() {
+            "USD" | "CAD" | "AUD" | "NZD" | "EUR" | "GBP" | "CHF" | "CNY" | "INR" | "BRL"
+            | "MXN" => 2,
+            "JPY" | "KRW" => 0,
+            "BHD" | "KWD" | "OMR" => 3,
+            _ => return Err(ApplicationError::validation()),
+        };
+
+        Ok(digits)
+    }
 }
 
 /// Stores money as signed minor units, never as a floating-point value.
@@ -36,6 +49,67 @@ impl Money {
     /// Creates an exact integer money amount in the supplied currency.
     pub fn new(minor_units: i64, currency: CurrencyCode) -> Self {
         Self { minor_units, currency }
+    }
+
+    /// Parses an exact plain-decimal amount without passing through floating-point arithmetic.
+    pub fn parse_decimal(value: &str, currency: CurrencyCode) -> Result<Self, ApplicationError> {
+        let fraction_digits = currency.fraction_digits()? as usize;
+        let bytes = value.as_bytes();
+        let (is_negative, digits) = match bytes.first() {
+            Some(b'-') => (true, &bytes[1..]),
+            _ => (false, bytes),
+        };
+        let Some(decimal_index) = digits.iter().position(|character| *character == b'.') else {
+            return Self::parse_decimal_parts(
+                is_negative,
+                digits,
+                &[],
+                false,
+                fraction_digits,
+                currency,
+            );
+        };
+        let whole = &digits[..decimal_index];
+        let fraction = &digits[decimal_index + 1..];
+
+        Self::parse_decimal_parts(is_negative, whole, fraction, true, fraction_digits, currency)
+    }
+
+    /// Converts validated whole and fractional ASCII digits to their exact integer minor units.
+    fn parse_decimal_parts(
+        is_negative: bool,
+        whole: &[u8],
+        fraction: &[u8],
+        has_decimal: bool,
+        fraction_digits: usize,
+        currency: CurrencyCode,
+    ) -> Result<Self, ApplicationError> {
+        if whole.is_empty()
+            || (has_decimal && fraction.is_empty())
+            || !whole.iter().chain(fraction).all(u8::is_ascii_digit)
+            || fraction.len() > fraction_digits
+        {
+            return Err(ApplicationError::validation());
+        }
+
+        let mut minor_units = parse_digits(whole)?;
+        for _ in 0..fraction_digits {
+            minor_units = minor_units.checked_mul(10).ok_or_else(ApplicationError::validation)?;
+        }
+        let mut fractional_minor_units = parse_digits(fraction)?;
+        for _ in fraction.len()..fraction_digits {
+            // Missing fractional places are exact trailing zeroes, not a rounding operation.
+            fractional_minor_units =
+                fractional_minor_units.checked_mul(10).ok_or_else(ApplicationError::validation)?;
+        }
+        minor_units = minor_units
+            .checked_add(fractional_minor_units)
+            .ok_or_else(ApplicationError::validation)?;
+        if is_negative {
+            minor_units = minor_units.checked_neg().ok_or_else(ApplicationError::validation)?;
+        }
+
+        Ok(Self::new(minor_units, currency))
     }
 
     /// Returns the exact stored minor-unit amount.
@@ -88,6 +162,16 @@ impl Money {
     }
 }
 
+/// Parses non-empty ASCII digits into a signed integer while rejecting overflow.
+fn parse_digits(value: &[u8]) -> Result<i64, ApplicationError> {
+    value.iter().try_fold(0_i64, |total, digit| {
+        total
+            .checked_mul(10)
+            .and_then(|amount| amount.checked_add(i64::from(digit - b'0')))
+            .ok_or_else(ApplicationError::validation)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::{CurrencyCode, Money};
@@ -131,5 +215,34 @@ mod tests {
         assert!(CurrencyCode::parse("usd").is_err());
         assert!(CurrencyCode::parse("US").is_err());
         assert!(CurrencyCode::parse("US1").is_err());
+    }
+
+    #[test]
+    fn parses_plain_decimal_amounts_using_the_currency_precision_table() {
+        let usd = CurrencyCode::parse("USD").expect("USD is valid");
+        let jpy = CurrencyCode::parse("JPY").expect("JPY is valid");
+        let kwd = CurrencyCode::parse("KWD").expect("KWD is valid");
+
+        assert_eq!(Money::parse_decimal("12.34", usd).unwrap().minor_units(), 1_234);
+        assert_eq!(
+            Money::parse_decimal("-12.3", CurrencyCode::parse("CAD").unwrap())
+                .unwrap()
+                .minor_units(),
+            -1_230
+        );
+        assert_eq!(Money::parse_decimal("250", jpy).unwrap().minor_units(), 250);
+        assert_eq!(Money::parse_decimal("1.234", kwd).unwrap().minor_units(), 1_234);
+    }
+
+    #[test]
+    fn rejects_imprecise_malformed_and_unsupported_decimal_amounts() {
+        let usd = CurrencyCode::parse("USD").expect("USD is valid");
+
+        assert!(Money::parse_decimal("1.234", usd.clone()).is_err());
+        assert!(Money::parse_decimal("1.", usd.clone()).is_err());
+        assert!(Money::parse_decimal("1,000.00", usd.clone()).is_err());
+        assert!(Money::parse_decimal("1e2", usd.clone()).is_err());
+        assert!(Money::parse_decimal("1.00", CurrencyCode::parse("JPY").unwrap()).is_err());
+        assert!(Money::parse_decimal("1.00", CurrencyCode::parse("SEK").unwrap()).is_err());
     }
 }
