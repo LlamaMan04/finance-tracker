@@ -2,6 +2,16 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Carries the paired plain and formatted values reserved for future money responses.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoneyDto {
+    /// Holds an exact plain-decimal amount suitable for pre-filling a money input.
+    pub amount: String,
+    /// Holds Rust-authored display text that includes the appropriate currency symbol.
+    pub formatted_amount: String,
+}
+
 /// Represents the lock state that is safe to render before protected data is available.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -252,7 +262,7 @@ pub struct BackupDto {
 
 #[cfg(test)]
 mod tests {
-    use super::{ProfileSummaryDto, SessionStatusDto, TransactionDto};
+    use super::{MoneyDto, ProfileSummaryDto, SessionStatusDto, TransactionDto};
 
     #[test]
     fn serializes_safe_session_status_with_frontend_field_names() {
@@ -296,5 +306,17 @@ mod tests {
             .expect("profile summary must serialize for commands");
 
         assert_eq!(serialized, serde_json::json!({ "id": "home-profile" }));
+    }
+
+    #[test]
+    fn serializes_the_money_response_contract_with_camel_case_fields() {
+        let serialized = serde_json::to_value(MoneyDto {
+            amount: "-12.30".to_owned(),
+            formatted_amount: "-CA$12.30".to_owned(),
+        })
+        .expect("money response must serialize for commands");
+
+        assert_eq!(serialized["amount"], "-12.30");
+        assert_eq!(serialized["formattedAmount"], "-CA$12.30");
     }
 }

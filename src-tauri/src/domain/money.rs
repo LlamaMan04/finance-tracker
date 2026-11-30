@@ -1,4 +1,5 @@
 use crate::application::ApplicationError;
+use crate::application::contracts::MoneyDto;
 use serde::Serialize;
 
 /// Represents a validated three-letter ISO-style currency code.
@@ -35,6 +36,31 @@ impl CurrencyCode {
         };
 
         Ok(digits)
+    }
+
+    /// Returns the deterministic display symbol for one supported currency.
+    pub fn symbol(&self) -> Result<&'static str, ApplicationError> {
+        let symbol = match self.as_str() {
+            "USD" => "$",
+            "CAD" => "CA$",
+            "AUD" => "A$",
+            "NZD" => "NZ$",
+            "EUR" => "€",
+            "GBP" => "£",
+            "CHF" => "CHF ",
+            "CNY" => "CN¥",
+            "INR" => "₹",
+            "BRL" => "R$",
+            "MXN" => "MX$",
+            "JPY" => "¥",
+            "KRW" => "₩",
+            "BHD" => "BHD ",
+            "KWD" => "KWD ",
+            "OMR" => "OMR ",
+            _ => return Err(ApplicationError::validation()),
+        };
+
+        Ok(symbol)
     }
 }
 
@@ -117,6 +143,24 @@ impl Money {
         self.minor_units
     }
 
+    /// Converts the exact stored value to a canonical plain-decimal API string.
+    pub fn decimal_amount(&self) -> Result<String, ApplicationError> {
+        Ok(decimal_amount(self.minor_units, self.currency.fraction_digits()?))
+    }
+
+    /// Converts the exact stored value to a deterministic symbol-inclusive display string.
+    pub fn formatted_amount(&self) -> Result<String, ApplicationError> {
+        let decimal = self.decimal_amount()?;
+        let sign = if self.minor_units < 0 { "-" } else { "" };
+
+        Ok(format!("{sign}{}{}", self.currency.symbol()?, decimal.trim_start_matches('-')))
+    }
+
+    /// Builds the paired value reserved for Rust-to-TypeScript money responses.
+    pub fn to_dto(&self) -> Result<MoneyDto, ApplicationError> {
+        Ok(MoneyDto { amount: self.decimal_amount()?, formatted_amount: self.formatted_amount()? })
+    }
+
     /// Returns the currency associated with this amount.
     pub fn currency(&self) -> &CurrencyCode {
         &self.currency
@@ -160,6 +204,26 @@ impl Money {
 
         Ok(())
     }
+}
+
+/// Converts signed minor units to a non-localized decimal string without floating-point arithmetic.
+fn decimal_amount(minor_units: i64, fraction_digits: u32) -> String {
+    let is_negative = minor_units < 0;
+    let absolute = i128::from(minor_units).abs();
+    let divisor = 10_i128.pow(fraction_digits);
+    let whole = absolute / divisor;
+
+    if fraction_digits == 0 {
+        return format!("{}{}", if is_negative { "-" } else { "" }, whole);
+    }
+
+    let fraction = absolute % divisor;
+    format!(
+        "{}{}.{fraction:0width$}",
+        if is_negative { "-" } else { "" },
+        whole,
+        width = fraction_digits as usize
+    )
 }
 
 /// Parses non-empty ASCII digits into a signed integer while rejecting overflow.
@@ -244,5 +308,27 @@ mod tests {
         assert!(Money::parse_decimal("1e2", usd.clone()).is_err());
         assert!(Money::parse_decimal("1.00", CurrencyCode::parse("JPY").unwrap()).is_err());
         assert!(Money::parse_decimal("1.00", CurrencyCode::parse("SEK").unwrap()).is_err());
+    }
+
+    #[test]
+    fn serializes_plain_and_symbol_inclusive_amounts_without_floating_point() {
+        let cad = Money::new(-1_230, CurrencyCode::parse("CAD").unwrap());
+        let jpy = Money::new(250, CurrencyCode::parse("JPY").unwrap());
+        let kwd = Money::new(1_234, CurrencyCode::parse("KWD").unwrap());
+
+        assert_eq!(cad.decimal_amount().unwrap(), "-12.30");
+        assert_eq!(cad.formatted_amount().unwrap(), "-CA$12.30");
+        assert_eq!(jpy.formatted_amount().unwrap(), "¥250");
+        assert_eq!(kwd.formatted_amount().unwrap(), "KWD 1.234");
+    }
+
+    #[test]
+    fn builds_the_shared_money_response_dto() {
+        let amount = Money::new(1_234, CurrencyCode::parse("USD").unwrap())
+            .to_dto()
+            .expect("USD is supported");
+
+        assert_eq!(amount.amount, "12.34");
+        assert_eq!(amount.formatted_amount, "$12.34");
     }
 }
