@@ -84,8 +84,15 @@ export function AccountsScreen({
           <h2 id="accounts-heading">Accounts</h2>
           <p>Select an account to review its current total and transaction history.</p>
         </div>
-        <button disabled={disabled} onClick={() => setIsCreatingAccount(true)} type="button">
-          Add account
+        <button
+          aria-label="Add account"
+          className="icon-button"
+          disabled={disabled}
+          onClick={() => setIsCreatingAccount(true)}
+          title="Add account"
+          type="button"
+        >
+          +
         </button>
       </div>
       <section className="content-card" aria-labelledby="account-list-heading">

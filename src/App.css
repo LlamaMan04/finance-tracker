@@ -441,8 +441,10 @@ button:disabled {
   border-bottom: 1px solid var(--color-subtle-border);
 }
 .account-card {
-  display: grid;
-  gap: 0.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   width: 100%;
   margin: 0;
   border: 1px solid var(--color-border);
@@ -458,6 +460,36 @@ button:disabled {
 .account-card-name,
 .account-card-balance {
   font-weight: 700;
+}
+.account-card-copy {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.account-card-balance {
+  margin-left: auto;
+  white-space: nowrap;
+  text-align: right;
+}
+.money-positive {
+  color: var(--color-success-text);
+}
+.money-negative {
+  color: var(--color-danger);
+}
+.money-neutral {
+  color: var(--color-text);
+}
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: 0;
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
 }
 .account-card-meta,
 .account-detail-note,
@@ -479,11 +511,17 @@ button:disabled {
 }
 .account-total {
   display: grid;
+  justify-items: end;
   gap: 0.25rem;
   text-align: right;
 }
 .account-total strong {
   font-size: 1.15rem;
+}
+.transaction-card-action {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
 }
 .account-detail-note {
   margin: 0;
@@ -599,6 +637,9 @@ fieldset {
 .split-row select,
 .split-row input {
   grid-row: 2;
+}
+.split-row select {
+  padding: 0.75rem 0.85rem;
 }
 .split-row button {
   grid-row: 2;

@@ -7,6 +7,7 @@ import type {
   TransactionAdjustmentInput,
   TransactionDto,
 } from "../../api/contracts";
+import { balanceTone, formatAccountType, formatMinorCurrency } from "./formatMoney";
 
 /** Renders one selected account with its server-filtered transaction page. */
 export function AccountDetail({
@@ -51,8 +52,8 @@ export function AccountDetail({
         <p>Select an account to view its current total and transactions.</p>
       </section>
     );
-  /** Labels the credit-card total without changing its Rust-authored sign. */
-  const balanceLabel = account.accountType === "credit_card" ? "Card balance" : "Current balance";
+  /** Keeps the Rust-authored balance exact while applying display-only currency formatting. */
+  const balanceMinorUnits = balance?.balanceMinorUnits ?? "0";
   /** Matches the types accepted by the immutable adjustment command. */
   const canAdjust = (transaction: TransactionDto) =>
     transaction.entryType === "income" || transaction.entryType === "expense";
@@ -62,8 +63,14 @@ export function AccountDetail({
       aria-labelledby="account-detail-heading"
     >
       <div className="screen-heading">
-        <button className="secondary-button" onClick={onBack} type="button">
-          Back to accounts
+        <button
+          aria-label="Back to accounts"
+          className="icon-button secondary-button"
+          onClick={onBack}
+          title="Back to accounts"
+          type="button"
+        >
+          ←
         </button>
       </div>
       <section className="content-card account-detail" aria-labelledby="account-detail-heading">
@@ -72,15 +79,26 @@ export function AccountDetail({
             <p className="eyebrow">Selected account</p>
             <h3 id="account-detail-heading">{account.name}</h3>
             <p>
-              {account.accountType.replace("_", " ")} · {account.currency}
+              {formatAccountType(account.accountType)} · {account.currency}
               {account.isArchived ? " · archived" : ""}
             </p>
           </div>
           <div className="account-total">
-            <span>{balanceLabel}</span>
-            <strong>
-              {balance?.balanceMinorUnits ?? "0"} {account.currency}
+            <strong className={`money-${balanceTone(balanceMinorUnits)}`}>
+              {formatMinorCurrency(balanceMinorUnits, account.currency)}
             </strong>
+            {!account.isArchived && (
+              <button
+                aria-label="Edit account"
+                className="icon-button secondary-button"
+                disabled={disabled}
+                onClick={() => setIsEditingAccount(true)}
+                title="Edit account"
+                type="button"
+              >
+                ✎
+              </button>
+            )}
           </div>
         </div>
         {account.accountType === "credit_card" && (
@@ -89,26 +107,20 @@ export function AccountDetail({
             represents an amount owed.
           </p>
         )}
-        {!account.isArchived && (
-          <div className="record-actions">
-            <button
-              className="secondary-button"
-              disabled={disabled}
-              onClick={() => setIsEditingAccount(true)}
-              type="button"
-            >
-              Edit account
-            </button>
-            <button disabled={disabled} onClick={onAddTransaction} type="button">
-              Add transaction
-            </button>
-          </div>
-        )}
         <div className="account-transactions-heading">
           <h4>Transactions</h4>
-          <p aria-live="polite">
-            {totalCount} transaction{totalCount === 1 ? "" : "s"} in this account.
-          </p>
+          {!account.isArchived && (
+            <button
+              aria-label="Add transaction"
+              className="icon-button"
+              disabled={disabled}
+              onClick={onAddTransaction}
+              title="Add transaction"
+              type="button"
+            >
+              +
+            </button>
+          )}
         </div>
         {transactions.length === 0 ? (
           <p>No transactions have been recorded for this account.</p>
@@ -118,7 +130,7 @@ export function AccountDetail({
               <li key={transaction.id}>
                 <div>
                   <strong>
-                    {transaction.minorUnits} {transaction.currency}
+                    {formatMinorCurrency(transaction.minorUnits, transaction.currency)}
                   </strong>
                   <span>
                     {transaction.occurredOn} · {transaction.entryType}
@@ -129,25 +141,17 @@ export function AccountDetail({
                       : ""}
                   </span>
                 </div>
-                <div className="record-actions">
+                <div className="transaction-card-action">
                   {canAdjust(transaction) && (
                     <button
-                      className="secondary-button"
+                      aria-label="Edit transaction"
+                      className="icon-button secondary-button"
                       disabled={disabled}
                       onClick={() => setTransactionToAdjust(transaction)}
+                      title="Edit transaction"
                       type="button"
                     >
-                      Edit
-                    </button>
-                  )}
-                  {canAdjust(transaction) && (
-                    <button
-                      className="danger-button"
-                      disabled={disabled}
-                      onClick={() => onReverse(transaction)}
-                      type="button"
-                    >
-                      Reverse
+                      ✎
                     </button>
                   )}
                 </div>
@@ -193,6 +197,7 @@ export function AccountDetail({
             categories={categories}
             disabled={disabled}
             onCancel={() => setTransactionToAdjust(null)}
+            onReverse={() => onReverse(transactionToAdjust)}
             onSubmit={async (input) => {
               await onAdjustTransaction(input);
               setTransactionToAdjust(null);
@@ -296,12 +301,14 @@ function TransactionAdjustmentForm({
   categories,
   disabled,
   onCancel,
+  onReverse,
   onSubmit,
   transaction,
 }: {
   categories: CategoryDto[];
   disabled: boolean;
   onCancel: () => void;
+  onReverse: () => void;
   onSubmit: (input: TransactionAdjustmentInput) => Promise<void>;
   transaction: TransactionDto;
 }) {
@@ -413,6 +420,9 @@ function TransactionAdjustmentForm({
       <input id="adjustment-reason" maxLength={500} name="adjustmentReason" required />
       <div className="record-actions">
         <button disabled={disabled}>Save correction</button>
+        <button className="danger-button" disabled={disabled} onClick={onReverse} type="button">
+          Reverse transaction
+        </button>
         <button className="secondary-button" disabled={disabled} onClick={onCancel} type="button">
           Cancel
         </button>

@@ -1,4 +1,5 @@
 import type { AccountBalanceDto, AccountDto } from "../../api/contracts";
+import { balanceTone, formatAccountType, formatMinorCurrency } from "./formatMoney";
 
 /** Renders the list-first Accounts landing screen. */
 export function AccountList({
@@ -16,18 +17,20 @@ export function AccountList({
       {accounts.map((account) => {
         /** Finds the protected backend total without recomputing financial data in React. */
         const balance = balances.find((candidate) => candidate.accountId === account.id);
-        /** Makes the different credit-card balance meaning explicit to the user. */
-        const balanceLabel = account.accountType === "credit_card" ? "Card balance" : "Balance";
+        /** Keeps the Rust-derived amount exact while applying localized display formatting. */
+        const balanceMinorUnits = balance?.balanceMinorUnits ?? "0";
         return (
           <li key={account.id}>
             <button className="account-card" onClick={() => onSelect(account.id)} type="button">
-              <span className="account-card-name">{account.name}</span>
-              <span className="account-card-meta">
-                {account.accountType.replace("_", " ")} · {account.currency}
-                {account.isArchived ? " · archived" : ""}
+              <span className="account-card-copy">
+                <span className="account-card-name">{account.name}</span>
+                <span className="account-card-meta">
+                  {formatAccountType(account.accountType)} · {account.currency}
+                  {account.isArchived ? " · archived" : ""}
+                </span>
               </span>
-              <span className="account-card-balance">
-                {balanceLabel}: {balance?.balanceMinorUnits ?? "0"} {account.currency}
+              <span className={`account-card-balance money-${balanceTone(balanceMinorUnits)}`}>
+                {formatMinorCurrency(balanceMinorUnits, account.currency)}
               </span>
             </button>
           </li>
