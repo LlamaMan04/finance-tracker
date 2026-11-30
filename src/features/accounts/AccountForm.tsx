@@ -30,12 +30,13 @@ export function AccountForm({
         name="accountCurrency"
         required
       />
-      <label htmlFor="opening-minor-units">Opening balance (minor units)</label>
+      <label htmlFor="opening-amount">Opening balance</label>
       <input
         defaultValue="0"
-        id="opening-minor-units"
-        inputMode="numeric"
-        name="openingMinorUnits"
+        id="opening-amount"
+        inputMode="decimal"
+        name="openingAmount"
+        pattern="-?[0-9]+(\.[0-9]{1,2})?"
         required
       />
       <div className="record-actions">

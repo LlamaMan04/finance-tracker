@@ -526,6 +526,13 @@ button:disabled {
 .account-detail-note {
   margin: 0;
 }
+.account-section-divider {
+  width: 100%;
+  height: 2px;
+  margin: 0.25rem 0;
+  border: 0;
+  background: var(--color-border);
+}
 .account-transaction-list li > div:first-child {
   display: grid;
   gap: 0.25rem;

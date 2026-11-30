@@ -32,6 +32,34 @@ export function formatMinorCurrency(minorUnits: string, currency: string): strin
     : `${signedNumber} ${currencySymbol}`;
 }
 
+/** Converts a regular decimal amount such as 12.34 into the exact backend minor-unit string. */
+export function moneyAmountToMinorUnits(amount: string, currency: string): string {
+  /** Rejects ambiguous grouping, exponent, and floating-point notation at the UI boundary. */
+  const match = amount.trim().match(/^(-?)(\d+)(?:\.(\d+))?$/);
+  if (!match) throw new Error("Enter a valid money amount.");
+  /** Uses currency precision for conversion while leaving financial validation to Rust. */
+  const fractionDigits =
+    new Intl.NumberFormat(undefined, { style: "currency", currency }).resolvedOptions()
+      .maximumFractionDigits ?? 2;
+  const fraction = match[3] ?? "";
+  if (fraction.length > fractionDigits)
+    throw new Error("Too many decimal places for this currency.");
+  const units = `${match[2]}${fraction.padEnd(fractionDigits, "0")}`.replace(/^0+(?=\d)/, "");
+  return `${match[1]}${units || "0"}`;
+}
+
+/** Formats a backend minor-unit string as a plain regular decimal form for money inputs. */
+export function formatMinorAmount(minorUnits: string, currency: string): string {
+  const isNegative = minorUnits.startsWith("-");
+  const fractionDigits =
+    new Intl.NumberFormat(undefined, { style: "currency", currency }).resolvedOptions()
+      .maximumFractionDigits ?? 2;
+  const padded = (isNegative ? minorUnits.slice(1) : minorUnits).padStart(fractionDigits + 1, "0");
+  const major = fractionDigits === 0 ? padded : padded.slice(0, -fractionDigits);
+  const fraction = fractionDigits === 0 ? "" : `.${padded.slice(-fractionDigits)}`;
+  return `${isNegative ? "-" : ""}${major}${fraction}`;
+}
+
 /** Maps a signed exact minor-unit amount to a semantic presentation class. */
 export function balanceTone(minorUnits: string): "positive" | "negative" | "neutral" {
   const value = BigInt(minorUnits);

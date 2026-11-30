@@ -17,12 +17,14 @@ export function TransactionEntryForm({
   budgets,
   categories,
   disabled,
+  initialAccountId,
   onSubmit,
 }: {
   accounts: AccountDto[];
   budgets: BudgetDto[];
   categories: CategoryDto[];
   disabled: boolean;
+  initialAccountId?: string;
   onSubmit: (input: Record<string, string | TransactionAllocationInput[]>) => Promise<void>;
 }) {
   const [kind, setKind] = useState<"income" | "expense">("expense");
@@ -50,7 +52,7 @@ export function TransactionEntryForm({
       budgetId: String(values.get("transactionBudgetId") ?? ""),
       categoryId: String(values.get("transactionCategoryId") ?? ""),
       entryType: kind,
-      minorUnits: String(values.get("transactionMinorUnits") ?? ""),
+      amount: String(values.get("transactionAmount") ?? ""),
       currency: String(values.get("transactionCurrency") ?? ""),
       occurredOn: String(values.get("transactionOccurredOn") ?? ""),
       payee: String(values.get("transactionPayee") ?? ""),
@@ -72,10 +74,15 @@ export function TransactionEntryForm({
   return (
     <section className="content-card" aria-labelledby="entry-heading">
       <h3 id="entry-heading">Add income or expense</h3>
-      <p>Use positive minor units for income and negative minor units for expenses.</p>
+      <p>Use positive amounts for income and negative amounts for expenses.</p>
       <form className="compact-form" onSubmit={submit}>
         <label htmlFor="transaction-account">Account</label>
-        <select id="transaction-account" name="transactionAccountId" required>
+        <select
+          defaultValue={initialAccountId ?? ""}
+          id="transaction-account"
+          name="transactionAccountId"
+          required
+        >
           <option value="">Choose an account</option>
           {activeAccounts.map((account) => (
             <option key={account.id} value={account.id}>
@@ -122,7 +129,10 @@ export function TransactionEntryForm({
         {isSplit && (
           <fieldset>
             <legend>Category splits</legend>
-            <p>Each amount must use the transaction sign and total the transaction amount.</p>
+            <p>
+              Each regular money amount must use the transaction sign and total the transaction
+              amount.
+            </p>
             {allocationRows.map((row, index) => (
               <div className="split-row" key={row.id}>
                 <label htmlFor={`split-category-${row.id}`}>Split {index + 1} category</label>
@@ -150,7 +160,7 @@ export function TransactionEntryForm({
                 <label htmlFor={`split-amount-${row.id}`}>Split {index + 1} amount</label>
                 <input
                   id={`split-amount-${row.id}`}
-                  inputMode="numeric"
+                  inputMode="decimal"
                   onChange={(event) =>
                     setAllocationRows((rows) =>
                       rows.map((candidate) =>
@@ -196,11 +206,12 @@ export function TransactionEntryForm({
               </option>
             ))}
         </select>
-        <label htmlFor="transaction-minor-units">Amount (minor units)</label>
+        <label htmlFor="transaction-amount">Amount</label>
         <input
-          id="transaction-minor-units"
-          inputMode="numeric"
-          name="transactionMinorUnits"
+          id="transaction-amount"
+          inputMode="decimal"
+          name="transactionAmount"
+          pattern="-?[0-9]+(\.[0-9]{1,2})?"
           required
         />
         <label htmlFor="transaction-currency">Currency</label>

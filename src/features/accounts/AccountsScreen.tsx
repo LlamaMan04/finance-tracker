@@ -3,10 +3,13 @@ import type {
   AccountBalanceDto,
   AccountDto,
   AccountUpdateInput,
+  BudgetDto,
   CategoryDto,
+  TransactionAllocationInput,
   TransactionAdjustmentInput,
   TransactionDto,
 } from "../../api/contracts";
+import { TransactionEntryForm } from "../transactions/TransactionEntryForm";
 import { AccountDetail } from "./AccountDetail";
 import { AccountForm } from "./AccountForm";
 import { AccountList } from "./AccountList";
@@ -15,10 +18,11 @@ import { AccountList } from "./AccountList";
 export function AccountsScreen({
   accounts,
   balances,
+  budgets,
   categories,
   disabled,
-  onAddTransaction,
   onAdjustTransaction,
+  onCreateTransaction,
   onBack,
   onEditAccount,
   onNextTransactionPage,
@@ -33,10 +37,13 @@ export function AccountsScreen({
 }: {
   accounts: AccountDto[];
   balances: AccountBalanceDto[];
+  budgets: BudgetDto[];
   categories: CategoryDto[];
   disabled: boolean;
-  onAddTransaction: () => void;
   onAdjustTransaction: (input: TransactionAdjustmentInput) => Promise<void>;
+  onCreateTransaction: (
+    input: Record<string, string | TransactionAllocationInput[]>,
+  ) => Promise<void>;
   onBack: () => void;
   onEditAccount: (input: AccountUpdateInput) => Promise<void>;
   onNextTransactionPage: () => void;
@@ -51,6 +58,8 @@ export function AccountsScreen({
 }) {
   /** Controls the creation dialog while keeping the default screen list-only. */
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
+  /** Controls transaction entry without navigating away from this account. */
+  const [isCreatingTransaction, setIsCreatingTransaction] = useState(false);
   /** Resolves the selected account only when the detail screen is active. */
   const selectedAccount = accounts.find((account) => account.id === selectedAccountId) ?? null;
   /** Reuses the Rust-derived balance displayed by the account detail screen. */
@@ -59,22 +68,39 @@ export function AccountsScreen({
     : null;
   if (selectedAccount)
     return (
-      <AccountDetail
-        account={selectedAccount}
-        balance={selectedBalance}
-        categories={categories}
-        disabled={disabled}
-        onAddTransaction={onAddTransaction}
-        onAdjustTransaction={onAdjustTransaction}
-        onBack={onBack}
-        onEditAccount={onEditAccount}
-        onNextPage={onNextTransactionPage}
-        onPreviousPage={onPreviousTransactionPage}
-        onReverse={onReverseTransaction}
-        page={transactionPage}
-        totalCount={transactionTotalCount}
-        transactions={transactions}
-      />
+      <>
+        <AccountDetail
+          account={selectedAccount}
+          balance={selectedBalance}
+          categories={categories}
+          disabled={disabled}
+          onAddTransaction={() => setIsCreatingTransaction(true)}
+          onAdjustTransaction={onAdjustTransaction}
+          onBack={onBack}
+          onEditAccount={onEditAccount}
+          onNextPage={onNextTransactionPage}
+          onPreviousPage={onPreviousTransactionPage}
+          onReverse={onReverseTransaction}
+          page={transactionPage}
+          totalCount={transactionTotalCount}
+          transactions={transactions}
+        />
+        {isCreatingTransaction && (
+          <Modal title="Add transaction" onClose={() => setIsCreatingTransaction(false)}>
+            <TransactionEntryForm
+              accounts={accounts}
+              budgets={budgets}
+              categories={categories}
+              disabled={disabled}
+              initialAccountId={selectedAccount.id}
+              onSubmit={async (input) => {
+                await onCreateTransaction(input);
+                setIsCreatingTransaction(false);
+              }}
+            />
+          </Modal>
+        )}
+      </>
     );
   return (
     <section aria-labelledby="accounts-heading" className="screen-stack">

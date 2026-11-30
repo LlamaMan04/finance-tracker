@@ -35,8 +35,14 @@ export function TransferForm({
             </option>
           ))}
         </select>
-        <label htmlFor="transfer-minor-units">Amount (minor units)</label>
-        <input id="transfer-minor-units" inputMode="numeric" name="transferMinorUnits" required />
+        <label htmlFor="transfer-amount">Amount</label>
+        <input
+          id="transfer-amount"
+          inputMode="decimal"
+          name="transferAmount"
+          pattern="[0-9]+(\.[0-9]{1,2})?"
+          required
+        />
         <label htmlFor="transfer-currency">Currency</label>
         <input
           defaultValue="USD"

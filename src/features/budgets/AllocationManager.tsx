@@ -47,11 +47,12 @@ export function AllocationManager({
         <input id="allocation-period-start" name="allocationPeriodStartsOn" required type="date" />
         <label htmlFor="allocation-period-end">Period ends</label>
         <input id="allocation-period-end" name="allocationPeriodEndsOn" required type="date" />
-        <label htmlFor="allocation-planned">Planned amount (minor units)</label>
+        <label htmlFor="allocation-planned">Planned amount</label>
         <input
           id="allocation-planned"
-          inputMode="numeric"
-          name="allocationPlannedMinorUnits"
+          inputMode="decimal"
+          name="allocationPlannedAmount"
+          pattern="-?[0-9]+(\.[0-9]{1,2})?"
           required
         />
         <label htmlFor="allocation-notes">Notes (optional)</label>

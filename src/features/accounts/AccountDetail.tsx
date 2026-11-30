@@ -7,7 +7,13 @@ import type {
   TransactionAdjustmentInput,
   TransactionDto,
 } from "../../api/contracts";
-import { balanceTone, formatAccountType, formatMinorCurrency } from "./formatMoney";
+import {
+  balanceTone,
+  formatAccountType,
+  formatMinorAmount,
+  formatMinorCurrency,
+  moneyAmountToMinorUnits,
+} from "./formatMoney";
 
 /** Renders one selected account with its server-filtered transaction page. */
 export function AccountDetail({
@@ -72,6 +78,18 @@ export function AccountDetail({
         >
           ←
         </button>
+        {!account.isArchived && (
+          <button
+            aria-label="Edit account"
+            className="icon-button secondary-button"
+            disabled={disabled}
+            onClick={() => setIsEditingAccount(true)}
+            title="Edit account"
+            type="button"
+          >
+            ✎
+          </button>
+        )}
       </div>
       <section className="content-card account-detail" aria-labelledby="account-detail-heading">
         <div className="account-detail-heading">
@@ -87,18 +105,6 @@ export function AccountDetail({
             <strong className={`money-${balanceTone(balanceMinorUnits)}`}>
               {formatMinorCurrency(balanceMinorUnits, account.currency)}
             </strong>
-            {!account.isArchived && (
-              <button
-                aria-label="Edit account"
-                className="icon-button secondary-button"
-                disabled={disabled}
-                onClick={() => setIsEditingAccount(true)}
-                title="Edit account"
-                type="button"
-              >
-                ✎
-              </button>
-            )}
           </div>
         </div>
         {account.accountType === "credit_card" && (
@@ -107,6 +113,7 @@ export function AccountDetail({
             represents an amount owed.
           </p>
         )}
+        <hr className="account-section-divider" />
         <div className="account-transactions-heading">
           <h4>Transactions</h4>
           {!account.isArchived && (
@@ -324,11 +331,17 @@ function TransactionAdjustmentForm({
     const values = new FormData(event.currentTarget);
     const allocations = transaction.allocations.map((_, index) => ({
       categoryId: String(values.get(`allocationCategoryId-${index}`) ?? ""),
-      minorUnits: String(values.get(`allocationMinorUnits-${index}`) ?? ""),
+      minorUnits: moneyAmountToMinorUnits(
+        String(values.get(`allocationAmount-${index}`) ?? ""),
+        transaction.currency,
+      ),
     }));
     void onSubmit({
       transactionId: transaction.id,
-      adjustedMinorUnits: String(values.get("adjustedMinorUnits") ?? ""),
+      adjustedMinorUnits: moneyAmountToMinorUnits(
+        String(values.get("adjustedAmount") ?? ""),
+        transaction.currency,
+      ),
       categoryId: hasAllocations ? null : String(values.get("adjustmentCategoryId") ?? "") || null,
       payee: String(values.get("adjustmentPayee") ?? "") || null,
       description: String(values.get("adjustmentDescription") ?? "") || null,
@@ -341,12 +354,12 @@ function TransactionAdjustmentForm({
     <form className="compact-form transaction-adjustment-form" onSubmit={submit}>
       <h4>Edit transaction</h4>
       <p>Saving creates an immutable correction; it does not overwrite the original transaction.</p>
-      <label htmlFor="adjusted-minor-units">Corrected amount (minor units)</label>
+      <label htmlFor="adjusted-amount">Corrected amount</label>
       <input
-        defaultValue={transaction.minorUnits}
-        id="adjusted-minor-units"
-        inputMode="numeric"
-        name="adjustedMinorUnits"
+        defaultValue={formatMinorAmount(transaction.minorUnits, transaction.currency)}
+        id="adjusted-amount"
+        inputMode="decimal"
+        name="adjustedAmount"
         required
       />
       {hasAllocations ? (
@@ -369,10 +382,10 @@ function TransactionAdjustmentForm({
               </select>
               <label htmlFor={`adjustment-allocation-amount-${index}`}>Amount</label>
               <input
-                defaultValue={allocation.minorUnits}
+                defaultValue={formatMinorAmount(allocation.minorUnits, transaction.currency)}
                 id={`adjustment-allocation-amount-${index}`}
-                inputMode="numeric"
-                name={`allocationMinorUnits-${index}`}
+                inputMode="decimal"
+                name={`allocationAmount-${index}`}
                 required
               />
             </div>
