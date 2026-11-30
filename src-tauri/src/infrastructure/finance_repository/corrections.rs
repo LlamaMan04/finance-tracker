@@ -1,8 +1,10 @@
 //! Immutable transaction reversal and adjustment persistence.
 
 use super::FinanceRepository;
-use super::mappers::{load_allocations, transaction_from_row};
-use super::transactions::{ValidatedAllocation, validate_allocation_requests};
+use super::mappers::transaction_from_row;
+use super::transactions::{
+    ValidatedAllocation, effective_transaction, validate_allocation_requests,
+};
 use super::validation::{
     new_id, validate_active_category, validate_entry_amount, validate_optional_text, validate_text,
 };
@@ -28,23 +30,24 @@ impl FinanceRepository {
                 params![scope.profile_id().as_str(), transaction_id.as_str()], transaction_from_row,
             ).map_err(|_| ApplicationError::not_found())?;
             if !matches!(original.entry_type.as_str(), "income" | "expense") { return Err(ApplicationError::validation()); }
-            assert_uncorrected(transaction, scope, transaction_id.as_str())?;
-            let reversed_minor_units = original.minor_units.parse::<i64>().ok().and_then(i64::checked_neg).ok_or_else(ApplicationError::validation)?;
+            let effective = effective_transaction(transaction, scope, original.clone())?
+                .ok_or_else(ApplicationError::conflict)?;
+            let reversed_minor_units = effective.minor_units.parse::<i64>().ok().and_then(i64::checked_neg).ok_or_else(ApplicationError::validation)?;
             let correction_id = new_id("transaction");
             transaction.execute(
                 "INSERT INTO transactions (id, profile_id, account_id, budget_id, category_id, occurred_on, entry_type, minor_units, currency, payee, description, notes, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'correction', ?7, ?8, ?9, ?10, ?11, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
-                params![correction_id, scope.profile_id().as_str(), original.account_id, original.budget_id, original.category_id, original.occurred_on, reversed_minor_units, original.currency, original.payee, original.description, original.notes],
+                params![correction_id, scope.profile_id().as_str(), original.account_id, original.budget_id, effective.category_id.as_deref(), original.occurred_on, reversed_minor_units, original.currency, effective.payee.as_deref(), effective.description.as_deref(), effective.notes.as_deref()],
             ).map_err(|_| ApplicationError::conflict())?;
-            let original_allocations = load_allocations(transaction, scope, transaction_id.as_str())?;
-            let mut allocations = Vec::with_capacity(original_allocations.len());
-            for original_allocation in original_allocations {
-                let minor_units = original_allocation.minor_units.parse::<i64>().ok().and_then(i64::checked_neg).ok_or_else(ApplicationError::validation)?;
+            let effective_allocations = allocation_amounts(effective.category_id.as_deref(), effective.minor_units.parse().map_err(|_| ApplicationError::internal())?, &effective.allocations)?;
+            let mut allocations = Vec::with_capacity(effective_allocations.len());
+            for (category_id, amount) in effective_allocations {
+                let minor_units = amount.checked_neg().ok_or_else(ApplicationError::validation)?;
                 let allocation_id = new_id("allocation");
                 transaction.execute(
                     "INSERT INTO transaction_allocations (id, profile_id, transaction_id, category_id, minor_units, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
-                    params![allocation_id, scope.profile_id().as_str(), correction_id, original_allocation.category_id, minor_units],
+                    params![allocation_id, scope.profile_id().as_str(), correction_id, category_id, minor_units],
                 ).map_err(|_| ApplicationError::conflict())?;
-                allocations.push(AllocationDto { id: allocation_id, transaction_id: correction_id.clone(), category_id: original_allocation.category_id, minor_units: minor_units.to_string() });
+                allocations.push(AllocationDto { id: allocation_id, transaction_id: correction_id.clone(), category_id, minor_units: minor_units.to_string() });
             }
             transaction.execute(
                 "INSERT INTO transaction_corrections (id, profile_id, original_transaction_id, correction_transaction_id, correction_kind, reason, created_at) VALUES (?1, ?2, ?3, ?4, 'reversal', NULL, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
@@ -72,15 +75,15 @@ impl FinanceRepository {
                 params![scope.profile_id().as_str(), transaction_id.as_str()], transaction_from_row,
             ).map_err(|_| ApplicationError::not_found())?;
             if !matches!(original.entry_type.as_str(), "income" | "expense") { return Err(ApplicationError::validation()); }
-            assert_uncorrected(transaction, scope, transaction_id.as_str())?;
+            let effective = effective_transaction(transaction, scope, original.clone())?
+                .ok_or_else(ApplicationError::conflict)?;
             validate_entry_amount(&original.entry_type, request.adjusted_minor_units)?;
             let target_allocations = validate_allocation_requests(&request.allocations, category_id.as_ref(), &original.entry_type, request.adjusted_minor_units)?;
             validate_active_category(transaction, scope, category_id.as_ref(), &original.entry_type)?;
             for allocation in &target_allocations { validate_active_category(transaction, scope, Some(&allocation.category_id), &original.entry_type)?; }
-            let original_minor_units = original.minor_units.parse::<i64>().map_err(|_| ApplicationError::internal())?;
-            let correction_minor_units = request.adjusted_minor_units.checked_sub(original_minor_units).ok_or_else(ApplicationError::validation)?;
-            let original_allocations = load_allocations(transaction, scope, transaction_id.as_str())?;
-            let original_amounts = allocation_amounts(original.category_id.as_deref(), original_minor_units, &original_allocations)?;
+            let effective_minor_units = effective.minor_units.parse::<i64>().map_err(|_| ApplicationError::internal())?;
+            let correction_minor_units = request.adjusted_minor_units.checked_sub(effective_minor_units).ok_or_else(ApplicationError::validation)?;
+            let original_amounts = allocation_amounts(effective.category_id.as_deref(), effective_minor_units, &effective.allocations)?;
             let target_amounts = requested_allocation_amounts(category_id.as_ref(), request.adjusted_minor_units, &target_allocations);
             let correction_amounts = correction_allocation_amounts(&original_amounts, &target_amounts)?;
             let correction_id = new_id("transaction");
@@ -104,22 +107,6 @@ impl FinanceRepository {
             Ok(TransactionDto { id: correction_id, category_id: None, minor_units: correction_minor_units.to_string(), entry_type: "correction".to_owned(), payee, description, notes, allocations, ..original })
         })
     }
-}
-
-/// Rejects a second correction before a new immutable correction fact is recorded.
-fn assert_uncorrected(
-    transaction: &rusqlite::Transaction<'_>,
-    scope: &ProfileScope,
-    transaction_id: &str,
-) -> Result<(), ApplicationError> {
-    let count: i64 = transaction.query_row(
-        "SELECT COUNT(*) FROM transaction_corrections WHERE profile_id = ?1 AND original_transaction_id = ?2",
-        params![scope.profile_id().as_str(), transaction_id], |row| row.get(0),
-    ).map_err(|_| ApplicationError::internal())?;
-    if count != 0 {
-        return Err(ApplicationError::conflict());
-    }
-    Ok(())
 }
 
 /// Represents direct categories and split rows as category totals for immutable adjustment math.

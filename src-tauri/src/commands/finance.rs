@@ -110,7 +110,7 @@ pub struct TransactionAllocationInput {
     pub minor_units: String,
 }
 
-/// Accepts replacement values that the backend records as an immutable adjustment delta.
+/// Accepts replacement values while the backend retains immutable adjustment audit metadata.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TransactionAdjustmentInput {
@@ -121,7 +121,7 @@ pub struct TransactionAdjustmentInput {
     pub description: Option<String>,
     pub notes: Option<String>,
     pub allocations: Vec<TransactionAllocationInput>,
-    pub reason: String,
+    pub reason: Option<String>,
 }
 
 /// Accepts untrusted fields for one atomic transfer between active accounts.
@@ -490,7 +490,7 @@ pub fn create_transfer(
         .map_err(safe_error)
 }
 
-/// Lists a filtered, deterministic page of ledger facts in the authenticated profile only.
+/// Lists a filtered, deterministic page of effective transactions in the authenticated profile only.
 #[tauri::command]
 pub fn list_transactions(
     service: State<'_, LocalProfileService>,
@@ -521,11 +521,12 @@ pub fn list_transactions(
 pub fn reverse_transaction(
     service: State<'_, LocalProfileService>,
     id: String,
-) -> Result<TransactionDto, ApplicationError> {
+) -> Result<(), ApplicationError> {
     service
         .with_active_profile(|scope, database| {
             FinanceRepository::reverse_transaction(database, scope, &id)
         })
+        .map(|_| ())
         .map_err(safe_error)
 }
 
@@ -534,7 +535,7 @@ pub fn reverse_transaction(
 pub fn adjust_transaction(
     service: State<'_, LocalProfileService>,
     request: TransactionAdjustmentInput,
-) -> Result<TransactionDto, ApplicationError> {
+) -> Result<(), ApplicationError> {
     // Parses every exact integer before the protected write transaction begins.
     let adjusted_minor_units = request
         .adjusted_minor_units
@@ -562,11 +563,14 @@ pub fn adjust_transaction(
         description: request.description,
         notes: request.notes,
         allocations,
-        reason: request.reason,
+        // The optional UI note is retained as audit metadata without requiring the frontend to
+        // understand or expose correction records.
+        reason: request.reason.unwrap_or_else(|| "Transaction edited".to_owned()),
     };
     service
         .with_active_profile(|scope, database| {
             FinanceRepository::adjust_transaction(database, scope, adjustment)
         })
+        .map(|_| ())
         .map_err(safe_error)
 }

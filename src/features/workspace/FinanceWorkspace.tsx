@@ -8,7 +8,7 @@ import type {
   CategoryDto,
   FinanceSummaryDto,
   TransactionAllocationInput,
-  TransactionAdjustmentInput,
+  TransactionEditInput,
   TransactionDto,
   TransactionHistoryInput,
   TransferDto,
@@ -298,14 +298,14 @@ export function FinanceWorkspace({
       form.reset();
     }).catch(() => undefined);
   }
-  /** Creates a compensating immutable ledger entry after a user confirmation. */
+  /** Removes a transaction from effective history while Rust retains its immutable audit record. */
   function reverseTransaction(transaction: TransactionDto) {
-    if (window.confirm("Reverse this entry? This adds an immutable equal-and-opposite correction."))
+    if (window.confirm("Remove this transaction from your history?"))
       void mutate(() => commandClient.reverseTransaction(transaction.id)).catch(() => undefined);
   }
-  /** Persists one immutable adjustment before refreshing the account detail data. */
-  async function adjustTransaction(input: TransactionAdjustmentInput) {
-    await mutate(() => commandClient.adjustTransaction(input));
+  /** Saves replacement transaction values before refreshing the account detail data. */
+  async function editTransaction(input: TransactionEditInput) {
+    await mutate(() => commandClient.editTransaction(input));
   }
   /** Keeps archival confirmation close to the action that changes future availability. */
   function confirmArchive(label: string, archive: () => Promise<void>) {
@@ -410,7 +410,7 @@ export function FinanceWorkspace({
         budgets={budgets}
         categories={categories}
         disabled={disabled}
-        onAdjustTransaction={adjustTransaction}
+        onAdjustTransaction={editTransaction}
         onCreateTransaction={createTransaction}
         onBack={() => setSelectedAccountId(null)}
         onEditAccount={editAccount}

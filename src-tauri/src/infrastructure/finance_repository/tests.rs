@@ -433,7 +433,7 @@ fn adjusts_an_entry_with_a_single_auditable_delta() {
         },
     )
     .expect("adjustment");
-    let duplicate = FinanceRepository::adjust_transaction(
+    let follow_up = FinanceRepository::adjust_transaction(
         &database,
         &scope,
         AdjustTransactionRequest {
@@ -447,7 +447,7 @@ fn adjusts_an_entry_with_a_single_auditable_delta() {
             reason: "Second change".to_owned(),
         },
     )
-    .expect_err("duplicate");
+    .expect("follow-up adjustment");
     assert_eq!(correction.entry_type, "correction");
     assert_eq!(correction.minor_units, "-200");
     assert_eq!(correction.category_id, None);
@@ -464,7 +464,8 @@ fn adjusts_an_entry_with_a_single_auditable_delta() {
         .expect("dining delta is present");
     assert_eq!(groceries_delta.minor_units, "1000");
     assert_eq!(dining_delta.minor_units, "-1200");
-    assert_eq!(duplicate.code, crate::application::ErrorCode::Conflict);
+    assert_eq!(follow_up.entry_type, "correction");
+    assert_eq!(follow_up.minor_units, "100");
     database.in_transaction(|transaction| {
         let original_amount: i64 = transaction.query_row("SELECT minor_units FROM transactions WHERE profile_id = ?1 AND id = ?2", (scope.profile_id().as_str(), original.id.as_str()), |row| row.get(0)).map_err(|_| crate::application::ApplicationError::internal())?;
         let correction_kind: String = transaction.query_row("SELECT correction_kind FROM transaction_corrections WHERE profile_id = ?1 AND correction_transaction_id = ?2", (scope.profile_id().as_str(), correction.id.as_str()), |row| row.get(0)).map_err(|_| crate::application::ApplicationError::internal())?;
@@ -472,4 +473,124 @@ fn adjusts_an_entry_with_a_single_auditable_delta() {
         assert_eq!(correction_kind, "adjustment");
         Ok(())
     }).expect("original and audit link are retained");
+}
+
+/// Proves history exposes only net user-facing entries and never raw correction or reversal facts.
+#[test]
+fn lists_effective_transactions_without_corrections_or_reversals() {
+    let (_fixture, database, scope) = fixture();
+    let groceries =
+        FinanceRepository::create_category(&database, &scope, "Groceries", "expense", None, 1)
+            .expect("groceries");
+    let dining =
+        FinanceRepository::create_category(&database, &scope, "Dining", "expense", None, 2)
+            .expect("dining");
+    let account =
+        FinanceRepository::create_account(&database, &scope, "Checking", "checking", "USD", 0)
+            .expect("account");
+    let adjusted = FinanceRepository::create_transaction(
+        &database,
+        &scope,
+        &account.id,
+        None,
+        Some(&groceries.id),
+        "expense",
+        -1_000,
+        "USD",
+        "2026-02-01",
+        Some("Market"),
+        None,
+        None,
+        &[],
+    )
+    .expect("adjusted entry");
+    FinanceRepository::adjust_transaction(
+        &database,
+        &scope,
+        AdjustTransactionRequest {
+            transaction_id: adjusted.id.clone(),
+            adjusted_minor_units: -1_200,
+            category_id: Some(dining.id.clone()),
+            payee: Some("Restaurant".to_owned()),
+            description: None,
+            notes: None,
+            allocations: vec![],
+            reason: "Corrected receipt".to_owned(),
+        },
+    )
+    .expect("adjustment");
+    FinanceRepository::adjust_transaction(
+        &database,
+        &scope,
+        AdjustTransactionRequest {
+            transaction_id: adjusted.id.clone(),
+            adjusted_minor_units: -1_100,
+            category_id: Some(groceries.id.clone()),
+            payee: Some("Corner market".to_owned()),
+            description: None,
+            notes: None,
+            allocations: vec![],
+            reason: "Second correction".to_owned(),
+        },
+    )
+    .expect("second adjustment");
+    let reversed = FinanceRepository::create_transaction(
+        &database,
+        &scope,
+        &account.id,
+        None,
+        Some(&groceries.id),
+        "expense",
+        -500,
+        "USD",
+        "2026-02-02",
+        Some("Duplicate"),
+        None,
+        None,
+        &[],
+    )
+    .expect("reversed entry");
+    FinanceRepository::reverse_transaction(&database, &scope, &reversed.id).expect("reversal");
+
+    let history = FinanceRepository::list_transactions(
+        &database,
+        &scope,
+        TransactionHistoryRequest {
+            starts_on: None,
+            ends_on: None,
+            account_id: Some(account.id),
+            category_id: Some(groceries.id.clone()),
+            entry_type: Some("expense".to_owned()),
+            search: Some("corner market".to_owned()),
+            page: 0,
+            page_size: 20,
+        },
+    )
+    .expect("effective history");
+
+    assert_eq!(history.total_count, 1);
+    assert_eq!(history.transactions[0].id, adjusted.id);
+    assert_eq!(history.transactions[0].entry_type, "expense");
+    assert_eq!(history.transactions[0].minor_units, "-1100");
+    assert_eq!(history.transactions[0].category_id, Some(groceries.id));
+    assert!(history.transactions[0].allocations.is_empty());
+    let all_history = FinanceRepository::list_transactions(
+        &database,
+        &scope,
+        TransactionHistoryRequest {
+            starts_on: None,
+            ends_on: None,
+            account_id: None,
+            category_id: None,
+            entry_type: None,
+            search: None,
+            page: 0,
+            page_size: 20,
+        },
+    )
+    .expect("all effective history");
+    assert_eq!(all_history.total_count, 1);
+    assert!(
+        all_history.transactions.iter().all(|transaction| transaction.entry_type != "correction")
+    );
 }

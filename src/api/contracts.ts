@@ -216,7 +216,7 @@ export interface AccountUpdateInput {
   accountType: AccountDto["accountType"];
 }
 
-/** Describes a normalized future transaction response without doing financial math in the UI. */
+/** Describes one effective transaction without exposing private correction ledger records. */
 export interface TransactionDto {
   /** Holds the stable transaction identifier. */
   id: string;
@@ -232,8 +232,8 @@ export interface TransactionDto {
   currency: string;
   /** Holds the canonical local date. */
   occurredOn: string;
-  /** Identifies the normalized ledger entry type. */
-  entryType: string;
+  /** Identifies the user-facing transaction type. */
+  entryType: "income" | "expense" | "transfer";
   /** Holds the optional counterparty name supplied for display. */
   payee: string | null;
   /** Holds the optional short description supplied for display. */
@@ -262,7 +262,7 @@ export interface TransactionHistoryInput {
   endsOn: string | null;
   accountId: string | null;
   categoryId: string | null;
-  entryType: "income" | "expense" | "transfer" | "correction" | null;
+  entryType: "income" | "expense" | "transfer" | null;
   search: string | null;
   page: number;
   pageSize: number;
@@ -322,8 +322,8 @@ export interface TransactionInput {
   allocations: TransactionAllocationInput[];
 }
 
-/** Carries corrected transaction values; Rust records only the immutable delta from the original. */
-export interface TransactionAdjustmentInput {
+/** Carries replacement transaction values; Rust owns its immutable audit representation. */
+export interface TransactionEditInput {
   /** Identifies the original income or expense entry. */
   transactionId: string;
   /** Supplies the corrected signed total in the original entry's currency. */
@@ -338,8 +338,6 @@ export interface TransactionAdjustmentInput {
   notes: string | null;
   /** Supplies corrected category splits that must total the corrected amount exactly. */
   allocations: TransactionAllocationInput[];
-  /** Supplies an audit explanation for the immutable correction. */
-  reason: string;
 }
 
 /** Describes an encrypted backup created inside the authenticated profile boundary. */

@@ -111,7 +111,6 @@ export function HistoryPanel({
             <option value="income">Income</option>
             <option value="expense">Expense</option>
             <option value="transfer">Transfer</option>
-            <option value="correction">Correction</option>
           </select>
         </label>
         <label htmlFor="history-search">

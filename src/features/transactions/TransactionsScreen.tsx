@@ -11,7 +11,7 @@ import { HistoryPanel } from "./HistoryPanel";
 import { TransactionEntryForm } from "./TransactionEntryForm";
 import { TransferForm } from "./TransferForm";
 
-/** Combines immutable ledger entry, transfers, and searchable transaction history. */
+/** Combines immutable ledger entry, transfers, and searchable effective transaction history. */
 export function TransactionsScreen({
   accounts,
   budgets,

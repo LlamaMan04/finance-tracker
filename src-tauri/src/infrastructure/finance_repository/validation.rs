@@ -155,10 +155,10 @@ pub(super) fn validate_account_type(value: &str) -> Result<&str, ApplicationErro
     }
 }
 
-/// Restricts history type filters to immutable ledger types represented by the schema.
+/// Restricts history type filters to effective transaction types exposed to the frontend.
 pub(super) fn validate_history_entry_type(value: &str) -> Result<&str, ApplicationError> {
     match value {
-        "income" | "expense" | "transfer" | "correction" => Ok(value),
+        "income" | "expense" | "transfer" => Ok(value),
         _ => Err(ApplicationError::validation()),
     }
 }

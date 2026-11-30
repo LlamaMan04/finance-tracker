@@ -4,7 +4,7 @@ import type {
   AccountDto,
   AccountUpdateInput,
   CategoryDto,
-  TransactionAdjustmentInput,
+  TransactionEditInput,
   TransactionDto,
 } from "../../api/contracts";
 import {
@@ -37,7 +37,7 @@ export function AccountDetail({
   categories: CategoryDto[];
   disabled: boolean;
   onAddTransaction: () => void;
-  onAdjustTransaction: (input: TransactionAdjustmentInput) => Promise<void>;
+  onAdjustTransaction: (input: TransactionEditInput) => Promise<void>;
   onBack: () => void;
   onEditAccount: (input: AccountUpdateInput) => Promise<void>;
   onNextPage: () => void;
@@ -47,7 +47,7 @@ export function AccountDetail({
   totalCount: number;
   transactions: TransactionDto[];
 }) {
-  /** Holds only the transaction whose immutable correction form is open. */
+  /** Holds only the transaction whose edit form is open. */
   const [transactionToAdjust, setTransactionToAdjust] = useState<TransactionDto | null>(null);
   /** Controls the account-detail edit modal without persisting form state. */
   const [isEditingAccount, setIsEditingAccount] = useState(false);
@@ -303,7 +303,7 @@ function AccountEditForm({
   );
 }
 
-/** Collects replacement values that Rust converts into an immutable correction entry. */
+/** Collects replacement values while Rust manages its private immutable audit trail. */
 function TransactionAdjustmentForm({
   categories,
   disabled,
@@ -316,7 +316,7 @@ function TransactionAdjustmentForm({
   disabled: boolean;
   onCancel: () => void;
   onReverse: () => void;
-  onSubmit: (input: TransactionAdjustmentInput) => Promise<void>;
+  onSubmit: (input: TransactionEditInput) => Promise<void>;
   transaction: TransactionDto;
 }) {
   /** Limits category choices to active categories compatible with the original fact. */
@@ -325,7 +325,7 @@ function TransactionAdjustmentForm({
   );
   /** Identifies split transactions so their corrected allocations are retained and editable. */
   const hasAllocations = transaction.allocations.length > 0;
-  /** Converts form values to the typed command input without calculating correction amounts. */
+  /** Converts form values to the typed command input without calculating ledger deltas. */
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -347,13 +347,12 @@ function TransactionAdjustmentForm({
       description: String(values.get("adjustmentDescription") ?? "") || null,
       notes: String(values.get("adjustmentNotes") ?? "") || null,
       allocations,
-      reason: String(values.get("adjustmentReason") ?? ""),
     }).catch(() => undefined);
   }
   return (
     <form className="compact-form transaction-adjustment-form" onSubmit={submit}>
       <h4>Edit transaction</h4>
-      <p>Saving creates an immutable correction; it does not overwrite the original transaction.</p>
+      <p>Save the updated transaction details.</p>
       <label htmlFor="adjusted-amount">Corrected amount</label>
       <input
         defaultValue={formatMinorAmount(transaction.minorUnits, transaction.currency)}
@@ -429,12 +428,10 @@ function TransactionAdjustmentForm({
         maxLength={4000}
         name="adjustmentNotes"
       />
-      <label htmlFor="adjustment-reason">Reason for correction</label>
-      <input id="adjustment-reason" maxLength={500} name="adjustmentReason" required />
       <div className="record-actions">
-        <button disabled={disabled}>Save correction</button>
+        <button disabled={disabled}>Save changes</button>
         <button className="danger-button" disabled={disabled} onClick={onReverse} type="button">
-          Reverse transaction
+          Remove transaction
         </button>
         <button className="secondary-button" disabled={disabled} onClick={onCancel} type="button">
           Cancel

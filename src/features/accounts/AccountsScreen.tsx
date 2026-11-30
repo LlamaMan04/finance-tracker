@@ -6,7 +6,7 @@ import type {
   BudgetDto,
   CategoryDto,
   TransactionAllocationInput,
-  TransactionAdjustmentInput,
+  TransactionEditInput,
   TransactionDto,
 } from "../../api/contracts";
 import { TransactionEntryForm } from "../transactions/TransactionEntryForm";
@@ -40,7 +40,7 @@ export function AccountsScreen({
   budgets: BudgetDto[];
   categories: CategoryDto[];
   disabled: boolean;
-  onAdjustTransaction: (input: TransactionAdjustmentInput) => Promise<void>;
+  onAdjustTransaction: (input: TransactionEditInput) => Promise<void>;
   onCreateTransaction: (
     input: Record<string, string | TransactionAllocationInput[]>,
   ) => Promise<void>;

@@ -11,8 +11,8 @@ use crate::application::contracts::{AllocationDto, TransactionDto, TransactionHi
 use crate::application::use_cases::{TransactionAllocationRequest, TransactionHistoryRequest};
 use crate::domain::{AccountId, BudgetId, CategoryId, CurrencyCode, LocalDate, ProfileScope};
 use crate::infrastructure::database::Database;
-use rusqlite::{params, types::Value};
-use std::collections::HashSet;
+use rusqlite::params;
+use std::collections::{BTreeMap, HashSet};
 
 impl FinanceRepository {
     /// Records one immutable income or expense fact after validating all active profile references.
@@ -70,7 +70,7 @@ impl FinanceRepository {
         })
     }
 
-    /// Reads a stable page of protected ledger history without exposing another profile's records.
+    /// Reads a stable page of effective transactions without exposing correction ledger facts.
     pub fn list_transactions(
         database: &Database,
         scope: &ProfileScope,
@@ -92,71 +92,184 @@ impl FinanceRepository {
         let search = validate_optional_text(request.search.as_deref(), 200)?;
         // Bounds keep a hostile caller from forcing an unbounded protected-database read.
         let page_size = request.page_size.clamp(1, 100);
-        let offset = u64::from(request.page)
-            .checked_mul(u64::from(page_size))
-            .ok_or_else(ApplicationError::validation)?;
-        let offset = i64::try_from(offset).map_err(|_| ApplicationError::validation())?;
         database.in_transaction(|transaction| {
-            let (where_clause, filter_values) = transaction_history_filters(scope, request.starts_on.as_deref(), request.ends_on.as_deref(), account_id.as_ref().map(|value| value.as_str()), category_id.as_ref().map(|value| value.as_str()), entry_type, search.as_deref());
-            let count_sql = format!("SELECT COUNT(*) FROM transactions t WHERE {where_clause}");
-            let total_count: i64 = transaction.query_row(&count_sql, rusqlite::params_from_iter(filter_values.iter()), |row| row.get(0)).map_err(|_| ApplicationError::internal())?;
-            let list_sql = format!("SELECT t.id, t.account_id, t.budget_id, t.category_id, t.minor_units, t.currency, t.occurred_on, t.entry_type, t.payee, t.description, t.notes FROM transactions t WHERE {where_clause} ORDER BY t.occurred_on DESC, t.id DESC LIMIT ? OFFSET ?");
-            let mut list_values = filter_values;
-            list_values.push(Value::Integer(i64::from(page_size)));
-            list_values.push(Value::Integer(offset));
-            let mut statement = transaction.prepare(&list_sql).map_err(|_| ApplicationError::internal())?;
-            let rows = statement.query_map(rusqlite::params_from_iter(list_values.iter()), transaction_from_row).map_err(|_| ApplicationError::internal())?;
-            let mut transactions = rows.collect::<Result<Vec<_>, _>>().map_err(|_| ApplicationError::internal())?;
+            // Correction rows are ledger implementation details. Materialize each original fact first,
+            // then filter and page the effective user-facing records so totals stay deterministic.
+            let mut statement = transaction.prepare(
+                "SELECT id, account_id, budget_id, category_id, minor_units, currency, occurred_on, entry_type, payee, description, notes \
+                 FROM transactions WHERE profile_id = ?1 AND entry_type <> 'correction' \
+                 ORDER BY occurred_on DESC, id DESC",
+            ).map_err(|_| ApplicationError::internal())?;
+            let rows = statement.query_map([scope.profile_id().as_str()], transaction_from_row).map_err(|_| ApplicationError::internal())?;
+            let originals = rows.collect::<Result<Vec<_>, _>>().map_err(|_| ApplicationError::internal())?;
             drop(statement);
-            for transaction_dto in &mut transactions { transaction_dto.allocations = load_allocations(transaction, scope, &transaction_dto.id)?; }
-            Ok(TransactionHistoryPageDto { transactions, total_count: u64::try_from(total_count).map_err(|_| ApplicationError::internal())?, page: request.page, page_size })
+            let mut effective_transactions = Vec::with_capacity(originals.len());
+            for original in originals {
+                if let Some(effective) = effective_transaction(transaction, scope, original)? {
+                    if matches_history_request(
+                        &effective,
+                        request.starts_on.as_deref(),
+                        request.ends_on.as_deref(),
+                        account_id.as_ref().map(|value| value.as_str()),
+                        category_id.as_ref().map(|value| value.as_str()),
+                        entry_type,
+                        search.as_deref(),
+                    ) {
+                        effective_transactions.push(effective);
+                    }
+                }
+            }
+            let total_count = u64::try_from(effective_transactions.len()).map_err(|_| ApplicationError::internal())?;
+            let start = usize::try_from(u64::from(request.page) * u64::from(page_size)).map_err(|_| ApplicationError::validation())?;
+            let transactions = effective_transactions.into_iter().skip(start).take(page_size as usize).collect();
+            Ok(TransactionHistoryPageDto { transactions, total_count, page: request.page, page_size })
         })
     }
 }
 
-/// Builds the reviewed SQL predicates and bound values for a profile-scoped history query.
-fn transaction_history_filters(
+/// Collapses an original fact and its correction into a single frontend-safe effective transaction.
+pub(super) fn effective_transaction(
+    transaction: &rusqlite::Transaction<'_>,
     scope: &ProfileScope,
+    mut original: TransactionDto,
+) -> Result<Option<TransactionDto>, ApplicationError> {
+    original.allocations = load_allocations(transaction, scope, &original.id)?;
+    let mut statement = transaction
+        .prepare(
+            "SELECT correction_transaction_id, correction_kind FROM transaction_corrections \
+         WHERE profile_id = ?1 AND original_transaction_id = ?2 ORDER BY created_at, id",
+        )
+        .map_err(|_| ApplicationError::internal())?;
+    let links = statement
+        .query_map(params![scope.profile_id().as_str(), original.id], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(|_| ApplicationError::internal())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| ApplicationError::internal())?;
+    drop(statement);
+    for (correction_id, correction_kind) in links {
+        if correction_kind == "reversal" {
+            return Ok(None);
+        }
+        if correction_kind != "adjustment" {
+            return Err(ApplicationError::internal());
+        }
+        let mut correction = transaction.query_row(
+            "SELECT id, account_id, budget_id, category_id, minor_units, currency, occurred_on, entry_type, payee, description, notes \
+             FROM transactions WHERE profile_id = ?1 AND id = ?2",
+            params![scope.profile_id().as_str(), correction_id],
+            transaction_from_row,
+        ).map_err(|_| ApplicationError::internal())?;
+        correction.allocations = load_allocations(transaction, scope, &correction.id)?;
+        apply_adjustment(&mut original, &correction)?;
+    }
+    Ok(Some(original))
+}
+
+/// Applies one private immutable adjustment to the effective user-facing transaction state.
+fn apply_adjustment(
+    transaction: &mut TransactionDto,
+    correction: &TransactionDto,
+) -> Result<(), ApplicationError> {
+    let corrected_amount = transaction
+        .minor_units
+        .parse::<i64>()
+        .map_err(|_| ApplicationError::internal())?
+        .checked_add(
+            correction.minor_units.parse::<i64>().map_err(|_| ApplicationError::internal())?,
+        )
+        .ok_or_else(ApplicationError::validation)?;
+    let original_was_split = !transaction.allocations.is_empty();
+    let effective_allocations = net_allocations(transaction, correction, original_was_split)?;
+    transaction.minor_units = corrected_amount.to_string();
+    transaction.payee = correction.payee.clone();
+    transaction.description = correction.description.clone();
+    transaction.notes = correction.notes.clone();
+    transaction.category_id = if original_was_split || effective_allocations.len() != 1 {
+        None
+    } else {
+        Some(effective_allocations[0].category_id.clone())
+    };
+    transaction.allocations =
+        if transaction.category_id.is_some() { vec![] } else { effective_allocations };
+    Ok(())
+}
+
+/// Adds immutable category deltas to the original allocation state without exposing correction IDs.
+fn net_allocations(
+    original: &TransactionDto,
+    correction: &TransactionDto,
+    original_was_split: bool,
+) -> Result<Vec<AllocationDto>, ApplicationError> {
+    let mut amounts = BTreeMap::<String, i64>::new();
+    let mut source_ids = BTreeMap::<String, String>::new();
+    if original_was_split {
+        for allocation in &original.allocations {
+            amounts.insert(
+                allocation.category_id.clone(),
+                allocation.minor_units.parse().map_err(|_| ApplicationError::internal())?,
+            );
+            source_ids.insert(allocation.category_id.clone(), allocation.id.clone());
+        }
+    } else if let Some(category_id) = &original.category_id {
+        amounts.insert(
+            category_id.clone(),
+            original.minor_units.parse().map_err(|_| ApplicationError::internal())?,
+        );
+    }
+    for allocation in &correction.allocations {
+        let amount =
+            allocation.minor_units.parse::<i64>().map_err(|_| ApplicationError::internal())?;
+        let current = amounts.get(&allocation.category_id).copied().unwrap_or_default();
+        amounts.insert(
+            allocation.category_id.clone(),
+            current.checked_add(amount).ok_or_else(ApplicationError::validation)?,
+        );
+    }
+    Ok(amounts
+        .into_iter()
+        .filter(|(_, amount)| *amount != 0)
+        .map(|(category_id, minor_units)| AllocationDto {
+            id: source_ids
+                .remove(&category_id)
+                .unwrap_or_else(|| format!("effective:{}:{}", original.id, category_id)),
+            transaction_id: original.id.clone(),
+            category_id,
+            minor_units: minor_units.to_string(),
+        })
+        .collect())
+}
+
+/// Applies history filters after corrections are collapsed, so users only see effective entries.
+fn matches_history_request(
+    transaction: &TransactionDto,
     starts_on: Option<&str>,
     ends_on: Option<&str>,
     account_id: Option<&str>,
     category_id: Option<&str>,
     entry_type: Option<&str>,
     search: Option<&str>,
-) -> (String, Vec<Value>) {
-    let mut clauses = vec!["t.profile_id = ?".to_owned()];
-    let mut values = vec![Value::Text(scope.profile_id().as_str().to_owned())];
-    if let Some(value) = starts_on {
-        clauses.push("t.occurred_on >= ?".to_owned());
-        values.push(Value::Text(value.to_owned()));
-    }
-    if let Some(value) = ends_on {
-        clauses.push("t.occurred_on <= ?".to_owned());
-        values.push(Value::Text(value.to_owned()));
-    }
-    if let Some(value) = account_id {
-        clauses.push("t.account_id = ?".to_owned());
-        values.push(Value::Text(value.to_owned()));
-    }
-    if let Some(value) = category_id {
-        clauses.push("(t.category_id = ? OR EXISTS (SELECT 1 FROM transaction_allocations a WHERE a.profile_id = t.profile_id AND a.transaction_id = t.id AND a.category_id = ?))".to_owned());
-        values.push(Value::Text(value.to_owned()));
-        values.push(Value::Text(value.to_owned()));
-    }
-    if let Some(value) = entry_type {
-        clauses.push("t.entry_type = ?".to_owned());
-        values.push(Value::Text(value.to_owned()));
-    }
-    if let Some(value) = search {
-        clauses.push("(lower(coalesce(t.payee, '')) LIKE ? OR lower(coalesce(t.description, '')) LIKE ? OR lower(coalesce(t.notes, '')) LIKE ?)".to_owned());
-        let pattern = format!("%{}%", value.to_lowercase());
-        values.extend([
-            Value::Text(pattern.clone()),
-            Value::Text(pattern.clone()),
-            Value::Text(pattern),
-        ]);
-    }
-    (clauses.join(" AND "), values)
+) -> bool {
+    starts_on.is_none_or(|value| transaction.occurred_on.as_str() >= value)
+        && ends_on.is_none_or(|value| transaction.occurred_on.as_str() <= value)
+        && account_id.is_none_or(|value| transaction.account_id == value)
+        && category_id.is_none_or(|value| {
+            transaction.category_id.as_deref() == Some(value)
+                || transaction.allocations.iter().any(|allocation| allocation.category_id == value)
+        })
+        && entry_type.is_none_or(|value| transaction.entry_type == value)
+        && search.is_none_or(|value| {
+            let value = value.to_lowercase();
+            [
+                transaction.payee.as_deref(),
+                transaction.description.as_deref(),
+                transaction.notes.as_deref(),
+            ]
+            .into_iter()
+            .flatten()
+            .any(|field| field.to_lowercase().contains(&value))
+        })
 }
 
 /// Keeps parsed identifiers and exact amounts together after untrusted allocation input is validated.

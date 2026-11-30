@@ -188,7 +188,7 @@ pub struct TransactionDto {
     pub currency: String,
     /// Holds the canonical local calendar date.
     pub occurred_on: String,
-    /// Identifies whether the entry is income, expense, transfer, or correction.
+    /// Identifies the user-facing income, expense, or transfer type.
     pub entry_type: String,
     /// Holds the optional counterparty name supplied for display.
     pub payee: Option<String>,
@@ -200,7 +200,7 @@ pub struct TransactionDto {
     pub allocations: Vec<AllocationDto>,
 }
 
-/// Carries one deterministic page of protected transaction history.
+/// Carries one deterministic page of effective transactions without correction ledger facts.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TransactionHistoryPageDto {

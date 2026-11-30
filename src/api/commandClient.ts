@@ -20,7 +20,7 @@ import type {
   ProfileSummary,
   SessionStatus,
   TransactionDto,
-  TransactionAdjustmentInput,
+  TransactionEditInput,
   TransactionHistoryInput,
   TransactionHistoryPageDto,
   RestoreBackupInput,
@@ -150,19 +150,19 @@ export class FinanceCommandClient {
     return this.invokeCommand<TransferDto>("create_transfer", { request });
   }
 
-  /** Lists one filtered deterministic page from the protected immutable ledger. */
+  /** Lists one filtered deterministic page of effective transactions. */
   async listTransactions(request: TransactionHistoryInput): Promise<TransactionHistoryPageDto> {
     return this.invokeCommand<TransactionHistoryPageDto>("list_transactions", { request });
   }
 
-  /** Creates an immutable equal-and-opposite correction for an eligible ledger entry. */
-  async reverseTransaction(id: string): Promise<TransactionDto> {
-    return this.invokeCommand<TransactionDto>("reverse_transaction", { id });
+  /** Reverses an eligible entry without exposing the private compensating ledger fact. */
+  async reverseTransaction(id: string): Promise<void> {
+    await this.invokeCommand<void>("reverse_transaction", { id });
   }
 
-  /** Records an immutable delta for an eligible ledger entry; no UI workflow invokes this in Phase 3. */
-  async adjustTransaction(request: TransactionAdjustmentInput): Promise<TransactionDto> {
-    return this.invokeCommand<TransactionDto>("adjust_transaction", { request });
+  /** Replaces transaction values without exposing the private immutable ledger delta. */
+  async editTransaction(request: TransactionEditInput): Promise<void> {
+    await this.invokeCommand<void>("adjust_transaction", { request });
   }
 
   /** Creates an encrypted backup for the active profile without exposing package bytes or paths. */
