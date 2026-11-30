@@ -2,7 +2,7 @@
 
 - [x] Change sidebar hide/show button to be a three-line hamburger icon instead of the current text button. 
 - [x] Change sign-out/switch profile/lock options to a profile dropdown menu. Use a circular icon with the first letter of the profile ID/username.
-- Add different theme options, including a standard light and dark themes. Allow switching between preset themes in a settings page linked off of the profile dropdown menu.
+- [x] Add different theme options, including blue-tinted light and dark themes. Allow switching between System, Light, and Dark presets from a dropdown in a settings page linked off of the profile dropdown menu.
 - Update each app screen to better fulfull its puspose. 
     - The Overview screen should expose a customizable dashboard of metrics and visualizers. This can be defered until other features exist as well. 
     - The Transactions screen should expose a list of transactions by default, with menu options to add or edit transactions. Prefer icons for buttons instead of words. The Add Transaction dialog should provide a minimal interface, with options only becoming visible after options are selected making them necessary. Optional fields should remain invisible and only expose a "+ add description" link-style button. 

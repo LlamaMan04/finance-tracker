@@ -1,4 +1,28 @@
 :root {
+  --color-page-background: #eef4fb;
+  --color-surface: #ffffff;
+  --color-text: #172b46;
+  --color-border: #c7d7eb;
+  --color-subtle-border: #dce7f4;
+  --color-accent-text: #285f9d;
+  --color-primary: #205fa7;
+  --color-primary-hover: #174a82;
+  --color-secondary-hover: #e1edfb;
+  --color-sidebar: #f5f9ff;
+  --color-input-border: #8aa2bf;
+  --color-focus: #d6a72e;
+  --color-danger: #9b3434;
+  --color-danger-hover: #762424;
+  --color-warning-border: #d5a83c;
+  --color-warning-background: #fff8e7;
+  --color-error-border: #ba4d4d;
+  --color-error-background: #fff1f1;
+  --color-error-text: #7a1e1e;
+  --color-success-border: #438a78;
+  --color-success-background: #edf9f6;
+  --color-success-text: #1f6557;
+  --color-shadow: rgba(23, 55, 94, 0.1);
+  --color-menu-shadow: rgba(23, 55, 94, 0.16);
   font-family:
     Inter,
     ui-sans-serif,
@@ -7,12 +31,69 @@
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  color: #17212b;
-  background: #edf3f0;
+  color: var(--color-text);
+  background: var(--color-page-background);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme="dark"] {
+  --color-page-background: #0f172a;
+  --color-surface: #172033;
+  --color-text: #e7efff;
+  --color-border: #334155;
+  --color-subtle-border: #2c3c55;
+  --color-accent-text: #9bc7ff;
+  --color-primary: #2563a9;
+  --color-primary-hover: #1d4f87;
+  --color-secondary-hover: #243756;
+  --color-sidebar: #131d30;
+  --color-input-border: #61738e;
+  --color-focus: #f4c95d;
+  --color-danger: #b94a5a;
+  --color-danger-hover: #913744;
+  --color-warning-border: #b88c33;
+  --color-warning-background: #302815;
+  --color-error-border: #d16a78;
+  --color-error-background: #3a202b;
+  --color-error-text: #ffd6dd;
+  --color-success-border: #4f9b8a;
+  --color-success-background: #153a3b;
+  --color-success-text: #bdf3e8;
+  --color-shadow: rgba(0, 0, 0, 0.25);
+  --color-menu-shadow: rgba(0, 0, 0, 0.32);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]),
+  :root[data-theme="system"] {
+    --color-page-background: #0f172a;
+    --color-surface: #172033;
+    --color-text: #e7efff;
+    --color-border: #334155;
+    --color-subtle-border: #2c3c55;
+    --color-accent-text: #9bc7ff;
+    --color-primary: #2563a9;
+    --color-primary-hover: #1d4f87;
+    --color-secondary-hover: #243756;
+    --color-sidebar: #131d30;
+    --color-input-border: #61738e;
+    --color-focus: #f4c95d;
+    --color-danger: #b94a5a;
+    --color-danger-hover: #913744;
+    --color-warning-border: #b88c33;
+    --color-warning-background: #302815;
+    --color-error-border: #d16a78;
+    --color-error-background: #3a202b;
+    --color-error-text: #ffd6dd;
+    --color-success-border: #4f9b8a;
+    --color-success-background: #153a3b;
+    --color-success-text: #bdf3e8;
+    --color-shadow: rgba(0, 0, 0, 0.25);
+    --color-menu-shadow: rgba(0, 0, 0, 0.32);
+  }
 }
 
 * {
@@ -32,14 +113,13 @@ body {
 .profile-card {
   width: min(100%, 32rem);
   padding: clamp(1.5rem, 5vw, 3rem);
-  border: 1px solid #c8d8d1;
-  border-radius: 1rem;
-  background: #ffffff;
-  box-shadow: 0 1.25rem 3rem rgba(23, 33, 43, 0.1);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: 0 1.25rem 3rem var(--color-shadow);
 }
 .eyebrow {
   margin: 0 0 0.4rem;
-  color: #356859;
+  color: var(--color-accent-text);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.09em;
@@ -61,19 +141,19 @@ p {
   border-radius: 0.6rem;
 }
 .recovery-notice {
-  border: 1px solid #d5a83c;
-  background: #fff8e7;
+  border: 1px solid var(--color-warning-border);
+  background: var(--color-warning-background);
 }
 .error-notice {
-  border: 1px solid #ba4d4d;
-  background: #fff1f1;
-  color: #7a1e1e;
+  border: 1px solid var(--color-error-border);
+  background: var(--color-error-background);
+  color: var(--color-error-text);
 }
 .success-notice {
   margin: 0;
-  border: 1px solid #4f906d;
-  background: #edf9f1;
-  color: #245c4c;
+  border: 1px solid var(--color-success-border);
+  background: var(--color-success-background);
+  color: var(--color-success-text);
 }
 form {
   display: grid;
@@ -88,9 +168,9 @@ select,
 textarea {
   width: 100%;
   padding: 0.75rem 0.85rem;
-  border: 1px solid #90a49b;
+  border: 1px solid var(--color-input-border);
   border-radius: 0.5rem;
-  background: #ffffff;
+  background: var(--color-surface);
   color: inherit;
   font: inherit;
 }
@@ -102,7 +182,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 button:focus-visible {
-  outline: 3px solid #d6a72e;
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 button {
@@ -110,32 +190,32 @@ button {
   padding: 0.78rem 1rem;
   border: 0;
   border-radius: 0.5rem;
-  background: #245c4c;
+  background: var(--color-primary);
   color: #ffffff;
   cursor: pointer;
   font: inherit;
   font-weight: 700;
 }
 button:hover:not(:disabled) {
-  background: #17483b;
+  background: var(--color-primary-hover);
 }
 button:disabled {
   cursor: wait;
   opacity: 0.65;
 }
 .secondary-button {
-  border: 1px solid #245c4c;
+  border: 1px solid var(--color-primary);
   background: transparent;
-  color: #245c4c;
+  color: var(--color-primary);
 }
 .secondary-button:hover:not(:disabled) {
-  background: #e1eee8;
+  background: var(--color-secondary-hover);
 }
 .danger-button {
-  background: #9b3434;
+  background: var(--color-danger);
 }
 .danger-button:hover:not(:disabled) {
-  background: #762424;
+  background: var(--color-danger-hover);
 }
 .profile-list {
   display: grid;
@@ -153,10 +233,9 @@ button:disabled {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid #c8d8d1;
-  border-radius: 1rem;
-  background: #ffffff;
-  box-shadow: 0 1.25rem 3rem rgba(23, 33, 43, 0.1);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: 0 1.25rem 3rem var(--color-shadow);
 }
 .app-shell-header {
   display: flex;
@@ -164,7 +243,7 @@ button:disabled {
   justify-content: space-between;
   gap: 1rem;
   padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid #c8d8d1;
+  border-bottom: 1px solid var(--color-border);
 }
 .app-shell-header h1 {
   margin-bottom: 0;
@@ -235,15 +314,15 @@ button:disabled {
   width: max-content;
   min-width: 12rem;
   padding: 0.5rem;
-  border: 1px solid #c8d8d1;
+  border: 1px solid var(--color-border);
   border-radius: 0.75rem;
-  background: #ffffff;
-  box-shadow: 0 0.75rem 1.5rem rgba(23, 33, 43, 0.16);
+  background: var(--color-surface);
+  box-shadow: 0 0.75rem 1.5rem var(--color-menu-shadow);
 }
 .profile-menu-identity {
   margin: 0;
   padding: 0.5rem 0.65rem;
-  color: #356859;
+  color: var(--color-accent-text);
   font-size: 0.9rem;
   font-weight: 650;
   overflow-wrap: anywhere;
@@ -252,11 +331,11 @@ button:disabled {
   width: 100%;
   margin-top: 0;
   background: transparent;
-  color: #245c4c;
+  color: var(--color-primary);
   text-align: left;
 }
 .profile-menu-panel button:hover:not(:disabled) {
-  background: #e1eee8;
+  background: var(--color-secondary-hover);
 }
 .nav-toggle {
   display: inline-flex;
@@ -279,7 +358,7 @@ button:disabled {
 }
 .active-profile {
   margin: 0;
-  color: #356859;
+  color: var(--color-accent-text);
   font-size: 0.9rem;
   font-weight: 650;
 }
@@ -288,23 +367,23 @@ button:disabled {
   align-content: start;
   gap: 0.25rem;
   padding: 1rem;
-  border-right: 1px solid #c8d8d1;
-  background: #f5faf7;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-sidebar);
 }
 .nav-button {
   width: 100%;
   margin-top: 0;
   border: 1px solid transparent;
   background: transparent;
-  color: #245c4c;
+  color: var(--color-primary);
   text-align: left;
 }
 .nav-button:hover:not(:disabled) {
-  background: #e1eee8;
+  background: var(--color-secondary-hover);
 }
 .nav-button-active,
 .nav-button-active:hover:not(:disabled) {
-  background: #245c4c;
+  background: var(--color-primary);
   color: #ffffff;
 }
 .workspace-content {
@@ -312,7 +391,7 @@ button:disabled {
   min-height: 0;
   overflow: auto;
   padding: clamp(1rem, 3vw, 2rem);
-  background: #edf3f0;
+  background: var(--color-page-background);
 }
 .screen-stack {
   display: grid;
@@ -347,9 +426,8 @@ button:disabled {
   align-content: start;
   gap: 1rem;
   padding: 1.25rem;
-  border: 1px solid #c8d8d1;
-  border-radius: 0.8rem;
-  background: #ffffff;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
 }
 .form-card,
 .compact-form {
@@ -370,7 +448,7 @@ button:disabled {
 }
 .record-list li {
   padding-top: 0.65rem;
-  border-top: 1px solid #dce7e2;
+  border-top: 1px solid var(--color-subtle-border);
 }
 .filter-grid {
   display: grid;
@@ -398,7 +476,7 @@ fieldset {
   display: grid;
   gap: 0.75rem;
   padding: 1rem;
-  border: 1px solid #c8d8d1;
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
 }
 .split-row {
@@ -446,7 +524,7 @@ fieldset {
     width: min(80vw, 20rem);
     transform: translateX(-100%);
     visibility: hidden;
-    box-shadow: 0.75rem 0 1.5rem rgba(23, 33, 43, 0.16);
+    box-shadow: 0.75rem 0 1.5rem var(--color-menu-shadow);
     transition:
       transform 180ms ease,
       visibility 0s linear 180ms;
@@ -486,75 +564,13 @@ fieldset {
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #eff7f3;
-    background: #111a17;
-  }
-  .profile-card,
-  .app-shell,
-  .content-card,
-  .form-card,
-  .summary-card {
-    border-color: #3b524a;
-    background: #1b2824;
-    box-shadow: none;
-  }
-  .profile-menu-panel {
-    border-color: #3b524a;
-    background: #1b2824;
-  }
-  .eyebrow,
-  .active-profile,
-  .profile-menu-identity {
-    color: #8ec9b7;
-  }
-  input,
-  select,
-  textarea {
-    border-color: #6f8a80;
-    background: #111a17;
-  }
-  .app-shell-header,
-  .sidebar-nav {
-    border-color: #3b524a;
-  }
-  .sidebar-nav {
-    background: #16211d;
-  }
-  .workspace-content {
-    background: #111a17;
-  }
-  .nav-button,
-  .secondary-button,
-  .profile-menu-panel button {
-    color: #8ec9b7;
-  }
-  .nav-button:hover:not(:disabled),
-  .secondary-button:hover:not(:disabled),
-  .profile-menu-panel button:hover:not(:disabled) {
-    background: #294238;
-  }
-  .nav-button-active,
-  .nav-button-active:hover:not(:disabled) {
-    background: #356859;
-    color: #ffffff;
-  }
-  .record-list li {
-    border-color: #3b524a;
-  }
-  .success-notice {
-    border-color: #5ca979;
-    background: #193825;
-    color: #b9f1cc;
-  }
-  .recovery-notice {
-    border-color: #9a7728;
-    background: #332b17;
-  }
-  .error-notice {
-    border-color: #b76363;
-    background: #391f1f;
-    color: #ffcccc;
-  }
+.theme-selector {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0;
+}
+.theme-selector-help {
+  margin: 0;
+  color: var(--color-accent-text);
+  font-size: 0.9rem;
 }

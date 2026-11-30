@@ -21,6 +21,7 @@ import { OverviewScreen } from "../overview/OverviewScreen";
 import { SettingsScreen } from "../settings/SettingsScreen";
 import { TransactionsScreen } from "../transactions/TransactionsScreen";
 import { ErrorNotice } from "../../components/ErrorNotice";
+import { useThemePreference } from "../../state/useThemePreference";
 
 /** Reuses the narrow, typed Tauri client without storing protected values elsewhere. */
 const commandClient = new FinanceCommandClient();
@@ -43,6 +44,8 @@ export function FinanceWorkspace({
   onLock,
   onSwitchProfile,
 }: FinanceWorkspaceProps) {
+  /** Owns the active profile's non-sensitive theme choice while its workspace is mounted. */
+  const { themePreset, setThemePreset } = useThemePreference(profileId);
   const [activeScreen, setActiveScreen] = useState<WorkspaceScreen>("overview");
   const [budgets, setBudgets] = useState<BudgetDto[]>([]);
   const [categories, setCategories] = useState<CategoryDto[]>([]);
@@ -364,7 +367,7 @@ export function FinanceWorkspace({
         onSubmit={submitCategory}
       />
     ) : (
-      <SettingsScreen />
+      <SettingsScreen onThemePresetChange={setThemePreset} themePreset={themePreset} />
     );
   return (
     <AppShell
