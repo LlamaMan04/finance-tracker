@@ -22,32 +22,43 @@ export function AppShell({
   onSwitchProfile,
   profileId,
 }: AppShellProps) {
-  /** Controls the compact-screen navigation drawer without affecting desktop layout. */
-  const [isNavigationOpen, setIsNavigationOpen] = useState(false);
+  /** Starts navigation open on larger screens and collapsed on compact screens. */
+  const [isNavigationOpen, setIsNavigationOpen] = useState(
+    () => window.matchMedia("(min-width: 48.0625rem)").matches,
+  );
 
-  /** Changes screens and closes the navigation drawer after a mobile selection. */
+  /** Changes screens and closes navigation only after a compact-screen selection. */
   function handleScreenChange(screen: WorkspaceScreen) {
     onScreenChange(screen);
-    setIsNavigationOpen(false);
+    if (window.matchMedia("(max-width: 48rem)").matches) {
+      setIsNavigationOpen(false);
+    }
   }
 
   return (
     <section className="app-shell" aria-label="Protected finance workspace">
       <header className="app-shell-header">
-        <div>
-          <p className="eyebrow">Protected finance workspace</p>
-          <h1>Finance Tracker</h1>
-        </div>
-        <div className="workspace-actions">
+        <div className="workspace-brand">
           <button
             aria-controls="finance-workspace-navigation"
             aria-expanded={isNavigationOpen}
+            aria-label={isNavigationOpen ? "Hide navigation" : "Show navigation"}
             className="nav-toggle"
             onClick={() => setIsNavigationOpen((isOpen) => !isOpen)}
             type="button"
           >
-            {isNavigationOpen ? "Hide navigation" : "Show navigation"}
+            <span aria-hidden="true" className="hamburger-icon">
+              <span />
+              <span />
+              <span />
+            </span>
           </button>
+          <div>
+            <p className="eyebrow">Protected finance workspace</p>
+            <h1>Finance Tracker</h1>
+          </div>
+        </div>
+        <div className="workspace-actions">
           <p className="active-profile">Profile: {profileId}</p>
           <button disabled={isWorking} onClick={onLock} type="button">
             Lock profile
@@ -62,7 +73,11 @@ export function AppShell({
           </button>
         </div>
       </header>
-      <div className="app-shell-body">
+      <div
+        className={
+          isNavigationOpen ? "app-shell-body" : "app-shell-body app-shell-body-sidebar-hidden"
+        }
+      >
         <SidebarNav
           activeScreen={activeScreen}
           isOpen={isNavigationOpen}
