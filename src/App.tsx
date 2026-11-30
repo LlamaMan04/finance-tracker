@@ -137,25 +137,9 @@ function App() {
         });
     }
 
-    /** Locks before the desktop window leaves the foreground. */
-    function lockOnBlur() {
-      isDisposed = true;
-      void lockProfile();
-    }
-
-    /** Locks when the WebView becomes hidden on platforms that report visibility changes. */
-    function lockWhenHidden() {
-      if (document.hidden) {
-        isDisposed = true;
-        void lockProfile();
-      }
-    }
-
     scheduleInactivityLock();
     window.addEventListener("pointerdown", recordActivity);
     window.addEventListener("keydown", recordActivity);
-    window.addEventListener("blur", lockOnBlur);
-    document.addEventListener("visibilitychange", lockWhenHidden);
 
     return () => {
       isDisposed = true;
@@ -164,8 +148,6 @@ function App() {
       }
       window.removeEventListener("pointerdown", recordActivity);
       window.removeEventListener("keydown", recordActivity);
-      window.removeEventListener("blur", lockOnBlur);
-      document.removeEventListener("visibilitychange", lockWhenHidden);
     };
   }, [lockProfile, sessionStatus]);
 
