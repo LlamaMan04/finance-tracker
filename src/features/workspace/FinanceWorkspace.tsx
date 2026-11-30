@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type {
   AccountDto,
+  AccountUpdateInput,
   BudgetAllocationDto,
   BudgetDto,
   BudgetSummaryDto,
   CategoryDto,
   FinanceSummaryDto,
   TransactionAllocationInput,
+  TransactionAdjustmentInput,
   TransactionDto,
   TransactionHistoryInput,
   TransferDto,
@@ -65,6 +67,23 @@ export function FinanceWorkspace({
     page: 0,
     pageSize: 20,
   });
+  /** Holds the selected account independently from global navigation. */
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  /** Holds the server-filtered transaction page for the account detail view. */
+  const [accountTransactions, setAccountTransactions] = useState<TransactionDto[]>([]);
+  /** Holds the account-detail count used by its pagination controls. */
+  const [accountTransactionTotalCount, setAccountTransactionTotalCount] = useState(0);
+  /** Keeps account-detail history filters separate from the global transactions page. */
+  const [accountHistoryRequest, setAccountHistoryRequest] = useState<TransactionHistoryInput>({
+    startsOn: null,
+    endsOn: null,
+    accountId: null,
+    categoryId: null,
+    entryType: null,
+    search: null,
+    page: 0,
+    pageSize: 20,
+  });
   const [lastRecordedTransaction, setLastRecordedTransaction] = useState<TransactionDto | null>(
     null,
   );
@@ -74,15 +93,25 @@ export function FinanceWorkspace({
 
   /** Reloads the protected reference data and active history query after an approved mutation. */
   const refresh = useCallback(async () => {
-    const [nextBudgets, nextCategories, nextAccounts, nextAllocations, nextHistory, nextSummary] =
-      await Promise.all([
-        commandClient.listBudgets(),
-        commandClient.listCategories(),
-        commandClient.listAccounts(),
-        commandClient.listBudgetAllocations(),
-        commandClient.listTransactions(historyRequest),
-        commandClient.getFinanceSummary(),
-      ]);
+    const [
+      nextBudgets,
+      nextCategories,
+      nextAccounts,
+      nextAllocations,
+      nextHistory,
+      nextSummary,
+      nextAccountHistory,
+    ] = await Promise.all([
+      commandClient.listBudgets(),
+      commandClient.listCategories(),
+      commandClient.listAccounts(),
+      commandClient.listBudgetAllocations(),
+      commandClient.listTransactions(historyRequest),
+      commandClient.getFinanceSummary(),
+      accountHistoryRequest.accountId === null
+        ? Promise.resolve(null)
+        : commandClient.listTransactions(accountHistoryRequest),
+    ]);
     setBudgets(nextBudgets);
     setCategories(nextCategories);
     setAccounts(nextAccounts);
@@ -90,7 +119,11 @@ export function FinanceWorkspace({
     setHistoryTransactions(nextHistory.transactions);
     setHistoryTotalCount(nextHistory.totalCount);
     setFinanceSummary(nextSummary);
-  }, [historyRequest]);
+    if (nextAccountHistory !== null) {
+      setAccountTransactions(nextAccountHistory.transactions);
+      setAccountTransactionTotalCount(nextAccountHistory.totalCount);
+    }
+  }, [accountHistoryRequest, historyRequest]);
 
   /** Loads a new Rust-authoritative history page without reproducing filtering in React. */
   async function loadHistory(request: TransactionHistoryInput) {
@@ -98,6 +131,21 @@ export function FinanceWorkspace({
     setHistoryRequest(request);
     setHistoryTransactions(history.transactions);
     setHistoryTotalCount(history.totalCount);
+  }
+  /** Loads protected account history through the backend account filter. */
+  async function loadAccountHistory(request: TransactionHistoryInput) {
+    const history = await commandClient.listTransactions(request);
+    setAccountHistoryRequest(request);
+    setAccountTransactions(history.transactions);
+    setAccountTransactionTotalCount(history.totalCount);
+  }
+  /** Starts a selected account at the first page of its own filtered history. */
+  function selectAccount(accountId: string) {
+    const request = { ...accountHistoryRequest, accountId, page: 0 };
+    setSelectedAccountId(accountId);
+    void loadAccountHistory(request).catch(() =>
+      setErrorMessage("The operation could not be completed."),
+    );
   }
 
   useEffect(() => {
@@ -241,6 +289,10 @@ export function FinanceWorkspace({
     if (window.confirm("Reverse this entry? This adds an immutable equal-and-opposite correction."))
       void mutate(() => commandClient.reverseTransaction(transaction.id)).catch(() => undefined);
   }
+  /** Persists one immutable adjustment before refreshing the account detail data. */
+  async function adjustTransaction(input: TransactionAdjustmentInput) {
+    await mutate(() => commandClient.adjustTransaction(input));
+  }
   /** Keeps archival confirmation close to the action that changes future availability. */
   function confirmArchive(label: string, archive: () => Promise<void>) {
     if (window.confirm(`Archive ${label}? Historical records will be retained.`))
@@ -269,18 +321,9 @@ export function FinanceWorkspace({
         }),
       ).catch(() => undefined);
   }
-  /** Edits mutable account display fields without rewriting an opening balance. */
-  function editAccount(account: AccountDto) {
-    const name = window.prompt("Account name", account.name);
-    const accountType = window.prompt("Account type", account.accountType);
-    if (name !== null && accountType !== null)
-      void mutate(() =>
-        commandClient.updateAccount({
-          id: account.id,
-          name,
-          accountType: accountType as AccountDto["accountType"],
-        }),
-      ).catch(() => undefined);
+  /** Updates account display metadata from the account-detail modal. */
+  async function editAccount(input: AccountUpdateInput) {
+    await mutate(() => commandClient.updateAccount(input));
   }
 
   const disabled = isWorking || isSaving;
@@ -349,12 +392,32 @@ export function FinanceWorkspace({
     ) : activeScreen === "accounts" ? (
       <AccountsScreen
         accounts={accounts}
+        balances={financeSummary?.accountBalances ?? []}
+        categories={categories}
         disabled={disabled}
-        onArchive={(account) =>
-          confirmArchive(account.name, () => commandClient.archiveAccount(account.id))
+        onAddTransaction={() => setActiveScreen("transactions")}
+        onAdjustTransaction={adjustTransaction}
+        onBack={() => setSelectedAccountId(null)}
+        onEditAccount={editAccount}
+        onNextTransactionPage={() =>
+          void loadAccountHistory({
+            ...accountHistoryRequest,
+            page: accountHistoryRequest.page + 1,
+          }).catch(() => setErrorMessage("The operation could not be completed."))
         }
-        onEdit={editAccount}
+        onPreviousTransactionPage={() =>
+          void loadAccountHistory({
+            ...accountHistoryRequest,
+            page: accountHistoryRequest.page - 1,
+          }).catch(() => setErrorMessage("The operation could not be completed."))
+        }
+        onReverseTransaction={reverseTransaction}
+        onSelectAccount={selectAccount}
         onSubmit={submitAccount}
+        selectedAccountId={selectedAccountId}
+        transactionPage={accountHistoryRequest.page}
+        transactionTotalCount={accountTransactionTotalCount}
+        transactions={accountTransactions}
       />
     ) : activeScreen === "categories" ? (
       <CategoriesScreen

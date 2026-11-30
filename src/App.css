@@ -419,6 +419,114 @@ button:disabled {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.25rem;
 }
+.accounts-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 0.8fr) minmax(0, 1.4fr);
+  gap: 1.25rem;
+}
+.accounts-layout > .form-card {
+  grid-column: 1 / -1;
+}
+.account-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.account-list li {
+  display: grid;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-subtle-border);
+}
+.account-card {
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+.account-card:hover:not(:disabled),
+.account-card-selected {
+  border-color: var(--color-primary);
+  background: var(--color-secondary-hover);
+}
+.account-card-name,
+.account-card-balance {
+  font-weight: 700;
+}
+.account-card-meta,
+.account-detail-note,
+.account-total span,
+.account-transaction-list li > div:first-child span {
+  color: var(--color-accent-text);
+  font-size: 0.9rem;
+}
+.account-detail-heading,
+.account-transactions-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.account-detail-heading p,
+.account-transactions-heading p {
+  margin: 0.5rem 0 0;
+}
+.account-total {
+  display: grid;
+  gap: 0.25rem;
+  text-align: right;
+}
+.account-total strong {
+  font-size: 1.15rem;
+}
+.account-detail-note {
+  margin: 0;
+}
+.account-transaction-list li > div:first-child {
+  display: grid;
+  gap: 0.25rem;
+}
+.transaction-adjustment-form {
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+.modal-backdrop {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.52);
+}
+.modal-card {
+  display: grid;
+  width: min(100%, 38rem);
+  max-height: calc(100vh - 2rem);
+  gap: 1rem;
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  box-shadow: 0 1.25rem 3rem var(--color-menu-shadow);
+}
+.modal-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.modal-heading h3,
+.modal-heading button {
+  margin: 0;
+}
 .content-card,
 .form-card,
 .summary-card {
@@ -536,6 +644,7 @@ fieldset {
   }
   .screen-grid,
   .summary-grid,
+  .accounts-layout,
   .filter-grid,
   .split-row {
     grid-template-columns: 1fr;
@@ -545,6 +654,13 @@ fieldset {
   .split-row input,
   .split-row button {
     grid-row: auto;
+  }
+  .account-detail-heading,
+  .account-transactions-heading {
+    flex-direction: column;
+  }
+  .account-total {
+    text-align: left;
   }
 }
 

@@ -33,7 +33,7 @@ export function SettingsScreen({ themePreset, onThemePresetChange }: SettingsScr
           </select>
         </label>
         <p className="theme-selector-help" id="theme-preset-help">
-          System default follows your device. Light and Dark use blue-tinted palettes.
+          System default follows your device.
         </p>
       </section>
     </section>

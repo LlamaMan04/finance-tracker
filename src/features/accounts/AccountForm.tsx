@@ -1,16 +1,17 @@
 import type { FormEvent } from "react";
 
-/** Captures one account setup request without retaining values after submit. */
+/** Captures a new account inside the account-creation modal. */
 export function AccountForm({
   disabled,
+  onCancel,
   onSubmit,
 }: {
   disabled: boolean;
+  onCancel: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <form className="form-card" onSubmit={onSubmit}>
-      <h3>Add account</h3>
+    <form className="compact-form" onSubmit={onSubmit}>
       <label htmlFor="account-name">Name</label>
       <input id="account-name" maxLength={100} name="accountName" required />
       <label htmlFor="account-type">Type</label>
@@ -37,7 +38,12 @@ export function AccountForm({
         name="openingMinorUnits"
         required
       />
-      <button disabled={disabled}>Create account</button>
+      <div className="record-actions">
+        <button disabled={disabled}>Create account</button>
+        <button className="secondary-button" disabled={disabled} onClick={onCancel} type="button">
+          Cancel
+        </button>
+      </div>
     </form>
   );
 }

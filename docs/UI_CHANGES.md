@@ -9,3 +9,4 @@
     - The Budgets page should expose a list of current budgets and their current status, with menu options to add budgets. The budget should be selectable to view further details or edit the budget. Transactions associated with the budget should display in the budget detail view, including an edit button. 
     - The Accounts page should similarly expose a list of accounts, with each account selectable. Accounts should display their current total, with a list of transactions on the page, including an edit button for each transaction. Ensure that this page accounts for credit card accounts and displays them appropriately. 
     - The Categories page, similarly should expose a list of categories, with an option to add categories, and each category selectable to display further details. Selecting a category should expose an edit option along with all transactions associated with that category.
+    
