@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { ProfileMenu } from "./ProfileMenu";
 import { SidebarNav, type WorkspaceScreen } from "./SidebarNav";
 
 /** Defines the protected application chrome displayed after a profile unlocks. */
@@ -59,18 +60,13 @@ export function AppShell({
           </div>
         </div>
         <div className="workspace-actions">
-          <p className="active-profile">Profile: {profileId}</p>
-          <button disabled={isWorking} onClick={onLock} type="button">
-            Lock profile
-          </button>
-          <button
-            className="secondary-button"
-            disabled={isWorking}
-            onClick={onSwitchProfile}
-            type="button"
-          >
-            Switch profile
-          </button>
+          <ProfileMenu
+            isWorking={isWorking}
+            onLock={onLock}
+            onOpenSettings={() => handleScreenChange("settings")}
+            onSwitchProfile={onSwitchProfile}
+            profileId={profileId}
+          />
         </div>
       </header>
       <div

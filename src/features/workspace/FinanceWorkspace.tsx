@@ -18,6 +18,7 @@ import { AccountsScreen } from "../accounts/AccountsScreen";
 import { BudgetsScreen } from "../budgets/BudgetsScreen";
 import { CategoriesScreen } from "../categories/CategoriesScreen";
 import { OverviewScreen } from "../overview/OverviewScreen";
+import { SettingsScreen } from "../settings/SettingsScreen";
 import { TransactionsScreen } from "../transactions/TransactionsScreen";
 import { ErrorNotice } from "../../components/ErrorNotice";
 
@@ -352,7 +353,7 @@ export function FinanceWorkspace({
         onEdit={editAccount}
         onSubmit={submitAccount}
       />
-    ) : (
+    ) : activeScreen === "categories" ? (
       <CategoriesScreen
         categories={categories}
         disabled={disabled}
@@ -362,6 +363,8 @@ export function FinanceWorkspace({
         onEdit={editCategory}
         onSubmit={submitCategory}
       />
+    ) : (
+      <SettingsScreen />
     );
   return (
     <AppShell

@@ -200,10 +200,63 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
 }
-.workspace-actions button,
 .record-actions button,
 .quick-actions button {
   margin-top: 0;
+}
+.profile-menu {
+  position: relative;
+}
+.profile-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-top: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+.profile-avatar {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 1rem;
+}
+.profile-menu-panel {
+  display: grid;
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: max-content;
+  min-width: 12rem;
+  padding: 0.5rem;
+  border: 1px solid #c8d8d1;
+  border-radius: 0.75rem;
+  background: #ffffff;
+  box-shadow: 0 0.75rem 1.5rem rgba(23, 33, 43, 0.16);
+}
+.profile-menu-identity {
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  color: #356859;
+  font-size: 0.9rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.profile-menu-panel button {
+  width: 100%;
+  margin-top: 0;
+  background: transparent;
+  color: #245c4c;
+  text-align: left;
+}
+.profile-menu-panel button:hover:not(:disabled) {
+  background: #e1eee8;
 }
 .nav-toggle {
   display: inline-flex;
@@ -447,8 +500,13 @@ fieldset {
     background: #1b2824;
     box-shadow: none;
   }
+  .profile-menu-panel {
+    border-color: #3b524a;
+    background: #1b2824;
+  }
   .eyebrow,
-  .active-profile {
+  .active-profile,
+  .profile-menu-identity {
     color: #8ec9b7;
   }
   input,
@@ -468,11 +526,13 @@ fieldset {
     background: #111a17;
   }
   .nav-button,
-  .secondary-button {
+  .secondary-button,
+  .profile-menu-panel button {
     color: #8ec9b7;
   }
   .nav-button:hover:not(:disabled),
-  .secondary-button:hover:not(:disabled) {
+  .secondary-button:hover:not(:disabled),
+  .profile-menu-panel button:hover:not(:disabled) {
     background: #294238;
   }
   .nav-button-active,

@@ -1,5 +1,11 @@
 /** Identifies each focused screen available in the authenticated workspace. */
-export type WorkspaceScreen = "overview" | "transactions" | "budgets" | "accounts" | "categories";
+export type WorkspaceScreen =
+  | "overview"
+  | "transactions"
+  | "budgets"
+  | "accounts"
+  | "categories"
+  | "settings";
 
 /** Supplies stable labels for the workspace's screen-level navigation. */
 const navigationItems: Array<{ id: WorkspaceScreen; label: string }> = [
