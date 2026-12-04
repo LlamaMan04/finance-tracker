@@ -1,5 +1,5 @@
 import type { AccountBalanceDto, AccountDto } from "../../api/contracts";
-import { balanceTone, formatAccountType, formatMinorCurrency } from "./formatMoney";
+import { formatAccountType, moneyTone } from "./formatMoney";
 
 /** Renders the list-first Accounts landing screen. */
 export function AccountList({
@@ -18,7 +18,7 @@ export function AccountList({
         /** Finds the protected backend total without recomputing financial data in React. */
         const balance = balances.find((candidate) => candidate.accountId === account.id);
         /** Keeps the Rust-derived amount exact while applying localized display formatting. */
-        const balanceMinorUnits = balance?.balanceMinorUnits ?? "0";
+        const balanceAmount = balance?.balance.amount ?? "0.00";
         return (
           <li key={account.id}>
             <button className="account-card" onClick={() => onSelect(account.id)} type="button">
@@ -29,8 +29,8 @@ export function AccountList({
                   {account.isArchived ? " · archived" : ""}
                 </span>
               </span>
-              <span className={`account-card-balance money-${balanceTone(balanceMinorUnits)}`}>
-                {formatMinorCurrency(balanceMinorUnits, account.currency)}
+              <span className={`account-card-balance money-${moneyTone(balanceAmount)}`}>
+                {balance?.balance.formattedAmount ?? "—"}
               </span>
             </button>
           </li>

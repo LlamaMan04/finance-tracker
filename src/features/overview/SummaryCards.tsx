@@ -16,7 +16,7 @@ export function SummaryCards({ summary }: { summary: FinanceSummaryDto | null })
               <li key={account.accountId}>
                 <span>{account.accountName}</span>
                 <span>
-                  {account.balanceMinorUnits} {account.currency}
+                  {account.balance.formattedAmount}
                   {account.isArchived ? " · archived" : ""}
                 </span>
               </li>
@@ -34,7 +34,7 @@ export function SummaryCards({ summary }: { summary: FinanceSummaryDto | null })
               <li key={totals.currency}>
                 <span>{totals.currency}</span>
                 <span>
-                  Income {totals.incomeMinorUnits} · Expenses {totals.expenseMinorUnits}
+                  Income {totals.income.formattedAmount} · Expenses {totals.expense.formattedAmount}
                 </span>
               </li>
             ))}

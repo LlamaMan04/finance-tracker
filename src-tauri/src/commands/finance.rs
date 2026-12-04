@@ -1,13 +1,14 @@
 //! Validated Tauri commands for profile-scoped budgets, categories, and accounts.
 
-use crate::application::ApplicationError;
 use crate::application::contracts::{
-    AccountDto, BudgetAllocationDto, BudgetDto, BudgetSummaryDto, CategoryDto, FinanceSummaryDto,
-    TransactionDto, TransactionHistoryPageDto, TransferDto,
+    AccountResponseDto, BudgetAllocationResponseDto, BudgetDto, BudgetSummaryResponseDto,
+    CategoryDto, FinanceSummaryResponseDto, TransactionHistoryPageResponseDto,
+    TransactionResponseDto, TransferResponseDto,
 };
 use crate::application::use_cases::{
     AdjustTransactionRequest, TransactionAllocationRequest, TransactionHistoryRequest,
 };
+use crate::application::{ApplicationError, MoneyResponseMapper};
 use crate::commands::safe_error;
 use crate::domain::{CurrencyCode, Money};
 use crate::infrastructure::budget_allocation_repository::BudgetAllocationRepository;
@@ -165,10 +166,11 @@ pub struct BudgetSummaryInput {
 #[tauri::command]
 pub fn get_finance_summary(
     service: State<'_, LocalProfileService>,
-) -> Result<FinanceSummaryDto, ApplicationError> {
+) -> Result<FinanceSummaryResponseDto, ApplicationError> {
     service
         .with_active_profile(|scope, database| {
             CalculationRepository::finance_summary(database, scope)
+                .and_then(MoneyResponseMapper::finance_summary)
         })
         .map_err(safe_error)
 }
@@ -178,7 +180,7 @@ pub fn get_finance_summary(
 pub fn get_budget_summary(
     service: State<'_, LocalProfileService>,
     request: BudgetSummaryInput,
-) -> Result<BudgetSummaryDto, ApplicationError> {
+) -> Result<BudgetSummaryResponseDto, ApplicationError> {
     service
         .with_active_profile(|scope, database| {
             CalculationRepository::budget_summary(
@@ -188,6 +190,7 @@ pub fn get_budget_summary(
                 &request.period_starts_on,
                 &request.period_ends_on,
             )
+            .and_then(MoneyResponseMapper::budget_summary)
         })
         .map_err(safe_error)
 }
@@ -245,9 +248,23 @@ pub fn archive_budget(
 #[tauri::command]
 pub fn list_budget_allocations(
     service: State<'_, LocalProfileService>,
-) -> Result<Vec<BudgetAllocationDto>, ApplicationError> {
+) -> Result<Vec<BudgetAllocationResponseDto>, ApplicationError> {
     service
-        .with_active_profile(|scope, database| BudgetAllocationRepository::list(database, scope))
+        .with_active_profile(|scope, database| {
+            let budgets = FinanceRepository::list_budgets(database, scope)?;
+            BudgetAllocationRepository::list(database, scope)?
+                .into_iter()
+                .map(|allocation| {
+                    let currency = budgets
+                        .iter()
+                        .find(|budget| budget.id == allocation.budget_id)
+                        .ok_or_else(ApplicationError::internal)?
+                        .currency
+                        .as_str();
+                    MoneyResponseMapper::budget_allocation(allocation, currency)
+                })
+                .collect()
+        })
         .map_err(safe_error)
 }
 
@@ -256,7 +273,7 @@ pub fn list_budget_allocations(
 pub fn upsert_budget_allocation(
     service: State<'_, LocalProfileService>,
     request: BudgetAllocationInput,
-) -> Result<BudgetAllocationDto, ApplicationError> {
+) -> Result<BudgetAllocationResponseDto, ApplicationError> {
     let planned_minor_units = parse_decimal_amount(&request.planned_amount, &request.currency)?;
     service
         .with_active_profile(|scope, database| {
@@ -271,6 +288,9 @@ pub fn upsert_budget_allocation(
                 &request.currency,
                 request.notes.as_deref(),
             )
+            .and_then(|allocation| {
+                MoneyResponseMapper::budget_allocation(allocation, &request.currency)
+            })
         })
         .map_err(safe_error)
 }
@@ -356,9 +376,14 @@ pub fn archive_category(
 #[tauri::command]
 pub fn list_accounts(
     service: State<'_, LocalProfileService>,
-) -> Result<Vec<AccountDto>, ApplicationError> {
+) -> Result<Vec<AccountResponseDto>, ApplicationError> {
     service
-        .with_active_profile(|scope, database| FinanceRepository::list_accounts(database, scope))
+        .with_active_profile(|scope, database| {
+            FinanceRepository::list_accounts(database, scope)?
+                .into_iter()
+                .map(MoneyResponseMapper::account)
+                .collect()
+        })
         .map_err(safe_error)
 }
 
@@ -367,7 +392,7 @@ pub fn list_accounts(
 pub fn create_account(
     service: State<'_, LocalProfileService>,
     request: AccountInput,
-) -> Result<AccountDto, ApplicationError> {
+) -> Result<AccountResponseDto, ApplicationError> {
     let opening_minor_units = parse_decimal_amount(&request.opening_amount, &request.currency)?;
     service
         .with_active_profile(|scope, database| {
@@ -379,6 +404,7 @@ pub fn create_account(
                 &request.currency,
                 opening_minor_units,
             )
+            .and_then(MoneyResponseMapper::account)
         })
         .map_err(safe_error)
 }
@@ -388,7 +414,7 @@ pub fn create_account(
 pub fn update_account(
     service: State<'_, LocalProfileService>,
     request: AccountUpdateInput,
-) -> Result<AccountDto, ApplicationError> {
+) -> Result<AccountResponseDto, ApplicationError> {
     service
         .with_active_profile(|scope, database| {
             FinanceRepository::update_account(
@@ -398,6 +424,7 @@ pub fn update_account(
                 &request.name,
                 &request.account_type,
             )
+            .and_then(MoneyResponseMapper::account)
         })
         .map_err(safe_error)
 }
@@ -420,7 +447,7 @@ pub fn archive_account(
 pub fn create_transaction(
     service: State<'_, LocalProfileService>,
     request: TransactionInput,
-) -> Result<TransactionDto, ApplicationError> {
+) -> Result<TransactionResponseDto, ApplicationError> {
     let minor_units = parse_decimal_amount(&request.amount, &request.currency)?;
     // Parse every exact integer before opening the database transaction so malformed UI input
     // cannot create a partial ledger record.
@@ -453,6 +480,7 @@ pub fn create_transaction(
                 request.notes.as_deref(),
                 &allocations,
             )
+            .and_then(MoneyResponseMapper::transaction)
         })
         .map_err(safe_error)
 }
@@ -462,7 +490,7 @@ pub fn create_transaction(
 pub fn create_transfer(
     service: State<'_, LocalProfileService>,
     request: TransferInput,
-) -> Result<TransferDto, ApplicationError> {
+) -> Result<TransferResponseDto, ApplicationError> {
     // Parses the exact amount before the repository opens its all-or-nothing write transaction.
     let minor_units = parse_decimal_amount(&request.amount, &request.currency)?;
     service
@@ -476,6 +504,7 @@ pub fn create_transfer(
                 &request.currency,
                 &request.occurred_on,
             )
+            .and_then(MoneyResponseMapper::transfer)
         })
         .map_err(safe_error)
 }
@@ -485,7 +514,7 @@ pub fn create_transfer(
 pub fn list_transactions(
     service: State<'_, LocalProfileService>,
     request: TransactionHistoryInput,
-) -> Result<TransactionHistoryPageDto, ApplicationError> {
+) -> Result<TransactionHistoryPageResponseDto, ApplicationError> {
     service
         .with_active_profile(|scope, database| {
             FinanceRepository::list_transactions(
@@ -502,6 +531,7 @@ pub fn list_transactions(
                     page_size: request.page_size,
                 },
             )
+            .and_then(MoneyResponseMapper::transaction_history)
         })
         .map_err(safe_error)
 }

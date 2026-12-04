@@ -7,12 +7,7 @@ import type {
   TransactionEditInput,
   TransactionDto,
 } from "../../api/contracts";
-import {
-  balanceTone,
-  formatAccountType,
-  formatMinorAmount,
-  formatMinorCurrency,
-} from "./formatMoney";
+import { formatAccountType, moneyTone } from "./formatMoney";
 
 /** Renders one selected account with its server-filtered transaction page. */
 export function AccountDetail({
@@ -58,7 +53,7 @@ export function AccountDetail({
       </section>
     );
   /** Keeps the Rust-authored balance exact while applying display-only currency formatting. */
-  const balanceMinorUnits = balance?.balanceMinorUnits ?? "0";
+  const balanceAmount = balance?.balance.amount ?? "0.00";
   /** Matches the types accepted by the immutable adjustment command. */
   const canAdjust = (transaction: TransactionDto) =>
     transaction.entryType === "income" || transaction.entryType === "expense";
@@ -101,8 +96,8 @@ export function AccountDetail({
             </p>
           </div>
           <div className="account-total">
-            <strong className={`money-${balanceTone(balanceMinorUnits)}`}>
-              {formatMinorCurrency(balanceMinorUnits, account.currency)}
+            <strong className={`money-${moneyTone(balanceAmount)}`}>
+              {balance?.balance.formattedAmount ?? "—"}
             </strong>
           </div>
         </div>
@@ -135,9 +130,7 @@ export function AccountDetail({
             {transactions.map((transaction) => (
               <li key={transaction.id}>
                 <div>
-                  <strong>
-                    {formatMinorCurrency(transaction.minorUnits, transaction.currency)}
-                  </strong>
+                  <strong>{transaction.amount.formattedAmount}</strong>
                   <span>
                     {transaction.occurredOn} · {transaction.entryType}
                     {transaction.payee ? ` · ${transaction.payee}` : ""}
@@ -349,7 +342,7 @@ function TransactionAdjustmentForm({
       <p>Save the updated transaction details.</p>
       <label htmlFor="adjusted-amount">Corrected amount</label>
       <input
-        defaultValue={formatMinorAmount(transaction.minorUnits, transaction.currency)}
+        defaultValue={transaction.amount.amount}
         id="adjusted-amount"
         inputMode="decimal"
         name="adjustedAmount"
@@ -375,7 +368,7 @@ function TransactionAdjustmentForm({
               </select>
               <label htmlFor={`adjustment-allocation-amount-${index}`}>Amount</label>
               <input
-                defaultValue={formatMinorAmount(allocation.minorUnits, transaction.currency)}
+                defaultValue={allocation.amount.amount}
                 id={`adjustment-allocation-amount-${index}`}
                 inputMode="decimal"
                 name={`allocationAmount-${index}`}

@@ -139,8 +139,9 @@ export function HistoryPanel({
             return (
               <li key={transaction.id}>
                 <span>
-                  {transaction.occurredOn} · {transaction.entryType} · {transaction.minorUnits}{" "}
-                  {transaction.currency} · {account?.name ?? "Archived or unknown account"}
+                  {transaction.occurredOn} · {transaction.entryType} ·{" "}
+                  {transaction.amount.formattedAmount} ·{" "}
+                  {account?.name ?? "Archived or unknown account"}
                   {category ? ` · ${category.name}` : ""}
                   {transaction.payee ? ` · ${transaction.payee}` : ""}
                   {transaction.allocations.length > 0

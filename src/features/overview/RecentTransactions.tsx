@@ -23,8 +23,7 @@ export function RecentTransactions({
               {transaction.occurredOn} · {transaction.entryType} · {transaction.payee ?? "No payee"}
             </span>
             <span>
-              {transaction.minorUnits} {transaction.currency} ·{" "}
-              {account?.name ?? "Archived account"}
+              {transaction.amount.formattedAmount} · {account?.name ?? "Archived account"}
               {category ? ` · ${category.name}` : ""}
             </span>
           </li>

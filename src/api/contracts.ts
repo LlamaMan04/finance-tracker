@@ -16,6 +16,14 @@ export interface ApiErrorPayload {
   message: string;
 }
 
+/** Carries Rust-authored plain and display forms of one exact monetary value. */
+export interface MoneyDto {
+  /** Holds the canonical plain decimal used to prefill editable money inputs. */
+  amount: string;
+  /** Holds symbol-inclusive display text produced by Rust. */
+  formattedAmount: string;
+}
+
 /** Describes the lock state that can safely be held in UI state. */
 export interface SessionStatus {
   /** Identifies the selected profile only after a future authenticated setup or unlock. */
@@ -88,8 +96,8 @@ export interface AccountDto {
   accountType: "cash" | "checking" | "savings" | "credit_card" | "other";
   /** Holds the ISO-style currency code. */
   currency: string;
-  /** Stores the exact opening amount without JavaScript numeric conversion. */
-  openingMinorUnits: string;
+  /** Holds the opening balance in Rust-authored plain and display forms. */
+  openingBalance: MoneyDto;
   /** Marks whether the account is archived. */
   isArchived: boolean;
 }
@@ -102,8 +110,8 @@ export interface AccountBalanceDto {
   accountName: string;
   /** Holds the currency paired with the balance. */
   currency: string;
-  /** Stores the exact derived balance without JavaScript arithmetic. */
-  balanceMinorUnits: string;
+  /** Holds the derived balance in Rust-authored plain and display forms. */
+  balance: MoneyDto;
   /** Marks whether this historical account is archived. */
   isArchived: boolean;
 }
@@ -112,10 +120,10 @@ export interface AccountBalanceDto {
 export interface CurrencyTotalsDto {
   /** Holds the shared currency. */
   currency: string;
-  /** Stores the signed net income amount. */
-  incomeMinorUnits: string;
-  /** Stores the signed net expense amount. */
-  expenseMinorUnits: string;
+  /** Holds the signed net income total. */
+  income: MoneyDto;
+  /** Holds the signed net expense total. */
+  expense: MoneyDto;
 }
 
 /** Carries Rust-authoritative account balances and totals for the active profile. */
@@ -131,9 +139,9 @@ export interface BudgetCategorySummaryDto {
   categoryId: string;
   categoryName: string;
   categoryKind: "income" | "expense";
-  plannedMinorUnits: string;
-  actualMinorUnits: string;
-  remainingMinorUnits: string;
+  planned: MoneyDto;
+  actual: MoneyDto;
+  remaining: MoneyDto;
 }
 
 /** Carries Rust-authoritative calculation results for one inclusive budget period. */
@@ -142,9 +150,9 @@ export interface BudgetSummaryDto {
   currency: string;
   periodStartsOn: string;
   periodEndsOn: string;
-  plannedMinorUnits: string;
-  actualMinorUnits: string;
-  remainingMinorUnits: string;
+  planned: MoneyDto;
+  actual: MoneyDto;
+  remaining: MoneyDto;
   categories: BudgetCategorySummaryDto[];
 }
 
@@ -177,8 +185,8 @@ export interface BudgetAllocationDto {
   periodStartsOn: string;
   /** Holds the inclusive canonical period end date. */
   periodEndsOn: string;
-  /** Stores the signed planned amount without JavaScript numeric conversion. */
-  plannedMinorUnits: string;
+  /** Holds the planned amount in Rust-authored plain and display forms. */
+  planned: MoneyDto;
   /** Holds an optional explanation for this plan. */
   notes: string | null;
 }
@@ -230,8 +238,8 @@ export interface TransactionDto {
   budgetId: string | null;
   /** Holds the optional category identifier. */
   categoryId: string | null;
-  /** Stores exact minor units as a decimal string to avoid JavaScript precision loss. */
-  minorUnits: string;
+  /** Holds the transaction amount in Rust-authored plain and display forms. */
+  amount: MoneyDto;
   /** Holds the ISO-style currency code. */
   currency: string;
   /** Holds the canonical local date. */
@@ -288,8 +296,8 @@ export interface TransactionAllocationDto {
   transactionId: string;
   /** Holds the category receiving the amount. */
   categoryId: string;
-  /** Stores exact signed minor units without JavaScript numeric conversion. */
-  minorUnits: string;
+  /** Holds the allocation amount in Rust-authored plain and display forms. */
+  amount: MoneyDto;
 }
 
 /** Carries one exact category split to the Rust transaction command. */

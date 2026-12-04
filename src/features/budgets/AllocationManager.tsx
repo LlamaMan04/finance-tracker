@@ -72,7 +72,7 @@ export function AllocationManager({
                 <span>
                   {budget?.name ?? "Unknown budget"} · {category?.name ?? "Unknown category"} ·{" "}
                   {allocation.periodStartsOn} to {allocation.periodEndsOn} ·{" "}
-                  {allocation.plannedMinorUnits}
+                  {allocation.planned.formattedAmount}
                   {allocation.notes ? ` · ${allocation.notes}` : ""}
                 </span>
                 <button

@@ -248,6 +248,131 @@ pub struct AllocationDto {
     pub minor_units: String,
 }
 
+/// Carries account fields without exposing the persisted opening minor units.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountResponseDto {
+    pub id: String,
+    pub name: String,
+    pub account_type: String,
+    pub currency: String,
+    pub opening_balance: MoneyDto,
+    pub is_archived: bool,
+}
+
+/// Carries a calculated account balance in both editable and display forms.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountBalanceResponseDto {
+    pub account_id: String,
+    pub account_name: String,
+    pub currency: String,
+    pub balance: MoneyDto,
+    pub is_archived: bool,
+}
+
+/// Carries income and expense totals without exposing internal minor units.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrencyTotalsResponseDto {
+    pub currency: String,
+    pub income: MoneyDto,
+    pub expense: MoneyDto,
+}
+
+/// Carries the complete finance summary using response-only money values.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FinanceSummaryResponseDto {
+    pub account_balances: Vec<AccountBalanceResponseDto>,
+    pub currency_totals: Vec<CurrencyTotalsResponseDto>,
+}
+
+/// Carries one budget plan with a Rust-authored amount.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BudgetAllocationResponseDto {
+    pub id: String,
+    pub budget_id: String,
+    pub category_id: String,
+    pub period_starts_on: String,
+    pub period_ends_on: String,
+    pub planned: MoneyDto,
+    pub notes: Option<String>,
+}
+
+/// Carries category-level budget results with response-only money values.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BudgetCategorySummaryResponseDto {
+    pub category_id: String,
+    pub category_name: String,
+    pub category_kind: String,
+    pub planned: MoneyDto,
+    pub actual: MoneyDto,
+    pub remaining: MoneyDto,
+}
+
+/// Carries budget totals and categories without exposing internal minor units.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BudgetSummaryResponseDto {
+    pub budget_id: String,
+    pub currency: String,
+    pub period_starts_on: String,
+    pub period_ends_on: String,
+    pub planned: MoneyDto,
+    pub actual: MoneyDto,
+    pub remaining: MoneyDto,
+    pub categories: Vec<BudgetCategorySummaryResponseDto>,
+}
+
+/// Carries one category split without exposing its internal minor units.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AllocationResponseDto {
+    pub id: String,
+    pub transaction_id: String,
+    pub category_id: String,
+    pub amount: MoneyDto,
+}
+
+/// Carries one user-facing transaction using the shared money response contract.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransactionResponseDto {
+    pub id: String,
+    pub account_id: String,
+    pub budget_id: Option<String>,
+    pub category_id: Option<String>,
+    pub amount: MoneyDto,
+    pub currency: String,
+    pub occurred_on: String,
+    pub entry_type: String,
+    pub payee: Option<String>,
+    pub description: Option<String>,
+    pub notes: Option<String>,
+    pub allocations: Vec<AllocationResponseDto>,
+}
+
+/// Carries one page of response-only transaction records.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransactionHistoryPageResponseDto {
+    pub transactions: Vec<TransactionResponseDto>,
+    pub total_count: u64,
+    pub page: u32,
+    pub page_size: u32,
+}
+
+/// Carries linked transfer entries after response-boundary conversion.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferResponseDto {
+    pub source_transaction: TransactionResponseDto,
+    pub destination_transaction: TransactionResponseDto,
+}
+
 /// Carries backup metadata only; a backup's path, payload, and keys never cross this boundary.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]

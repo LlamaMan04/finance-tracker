@@ -33,9 +33,9 @@ export function BudgetPeriodSummary({
       {summary !== null && (
         <div aria-live="polite" className="budget-summary">
           <p>
-            {summary.periodStartsOn} to {summary.periodEndsOn} · planned {summary.plannedMinorUnits}{" "}
-            · actual {summary.actualMinorUnits} · remaining {summary.remainingMinorUnits}{" "}
-            {summary.currency}.
+            {summary.periodStartsOn} to {summary.periodEndsOn} · planned{" "}
+            {summary.planned.formattedAmount} · actual {summary.actual.formattedAmount} · remaining{" "}
+            {summary.remaining.formattedAmount}.
           </p>
           {summary.categories.length === 0 ? (
             <p>No planned or categorized activity matches this exact period.</p>
@@ -47,8 +47,9 @@ export function BudgetPeriodSummary({
                     {category.categoryName} · {category.categoryKind}
                   </span>
                   <span>
-                    Planned {category.plannedMinorUnits} · Actual {category.actualMinorUnits} ·
-                    Remaining {category.remainingMinorUnits}
+                    Planned {category.planned.formattedAmount} · Actual{" "}
+                    {category.actual.formattedAmount} · Remaining{" "}
+                    {category.remaining.formattedAmount}
                   </span>
                 </li>
               ))}

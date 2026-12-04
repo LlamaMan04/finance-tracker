@@ -334,9 +334,9 @@ export function FinanceWorkspace({
 
   const disabled = isWorking || isSaving;
   const activityMessage = lastRecordedTransaction
-    ? `Recorded ${lastRecordedTransaction.entryType} of ${lastRecordedTransaction.minorUnits} ${lastRecordedTransaction.currency} on ${lastRecordedTransaction.occurredOn}.`
+    ? `Recorded ${lastRecordedTransaction.entryType} of ${lastRecordedTransaction.amount.formattedAmount} on ${lastRecordedTransaction.occurredOn}.`
     : lastRecordedTransfer
-      ? `Transferred ${lastRecordedTransfer.destinationTransaction.minorUnits} ${lastRecordedTransfer.destinationTransaction.currency} on ${lastRecordedTransfer.destinationTransaction.occurredOn}.`
+      ? `Transferred ${lastRecordedTransfer.destinationTransaction.amount.formattedAmount} on ${lastRecordedTransfer.destinationTransaction.occurredOn}.`
       : null;
   const screen =
     activeScreen === "overview" ? (
