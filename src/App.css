@@ -434,6 +434,47 @@ button:disabled {
   padding: 0;
   list-style: none;
 }
+.budget-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.budget-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+.budget-card:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-secondary-hover);
+}
+.budget-card-copy {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.budget-card-name {
+  font-weight: 700;
+}
+.budget-card-meta {
+  margin: 0;
+  color: var(--color-accent-text);
+  font-size: 0.9rem;
+}
+.budget-card-arrow {
+  color: var(--color-primary);
+  font-size: 1.75rem;
+  line-height: 1;
+}
 .account-list li {
   display: grid;
   gap: 0.5rem;
@@ -505,6 +546,28 @@ button:disabled {
   justify-content: space-between;
   gap: 1rem;
 }
+.budget-detail-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.budget-detail-heading h3 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.budget-detail-actions {
+  display: flex;
+  justify-content: end;
+}
+.budget-detail-actions button {
+  margin-top: 0;
+}
+.budget-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
 .account-detail-heading h3 {
   margin: 0;
   font-size: 1.5rem;
@@ -514,6 +577,9 @@ button:disabled {
   justify-items: end;
   gap: 0.25rem;
   text-align: right;
+}
+.account-detail-summary p {
+  font-size: 0.8rem;
 }
 .account-detail-heading p,
 .account-transactions-heading p {
@@ -615,11 +681,11 @@ button:disabled {
   background: transparent;
   color: var(--color-primary);
   font: inherit;
-  text-decoration: underline;
 }
 .form-link:hover:not(:disabled) {
   background: transparent;
   color: var(--color-primary-hover);
+  text-decoration: underline;
 }
 .record-list {
   display: grid;
@@ -721,6 +787,7 @@ fieldset {
   }
   .screen-grid,
   .summary-grid,
+  .budget-detail-grid,
   .accounts-layout,
   .filter-grid,
   .split-row {

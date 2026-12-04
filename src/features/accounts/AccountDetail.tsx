@@ -91,15 +91,15 @@ export function AccountDetail({
             <h3 id="account-detail-heading">{account.name}</h3>
           </div>
           <div className="account-detail-summary">
-            <p>
-              {formatAccountType(account.accountType)} · {account.currency}
-              {account.isArchived ? " · archived" : ""}
-            </p>
             <div className="account-total">
               <strong className={`money-${moneyTone(balanceAmount)}`}>
                 {balance?.balance.formattedAmount ?? "—"}
               </strong>
             </div>
+            <p>
+              {formatAccountType(account.accountType)} · {account.currency}
+              {account.isArchived ? " · archived" : ""}
+            </p>
           </div>
         </div>
         {account.accountType === "credit_card" && (
@@ -297,7 +297,7 @@ function AccountEditForm({
 }
 
 /** Collects replacement values while Rust manages its private immutable audit trail. */
-function TransactionAdjustmentForm({
+export function TransactionAdjustmentForm({
   categories,
   disabled,
   onCancel,

@@ -273,6 +273,8 @@ export interface TransactionHistoryInput {
   startsOn: string | null;
   endsOn: string | null;
   accountId: string | null;
+  /** Restricts history to entries associated with one budget. */
+  budgetId: string | null;
   categoryId: string | null;
   entryType: "income" | "expense" | "transfer" | null;
   search: string | null;

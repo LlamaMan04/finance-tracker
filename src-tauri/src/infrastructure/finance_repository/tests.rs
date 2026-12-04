@@ -278,6 +278,8 @@ fn lists_filtered_transaction_history_in_deterministic_pages() {
     let account =
         FinanceRepository::create_account(&database, &scope, "Checking", "checking", "USD", 0)
             .expect("account");
+    let budget = FinanceRepository::create_budget(&database, &scope, "Everyday", "USD")
+        .expect("budget");
     let older = FinanceRepository::create_transaction(
         &database,
         &scope,
@@ -298,7 +300,7 @@ fn lists_filtered_transaction_history_in_deterministic_pages() {
         &database,
         &scope,
         &account.id,
-        None,
+        Some(&budget.id),
         None,
         "expense",
         -300,
@@ -317,6 +319,7 @@ fn lists_filtered_transaction_history_in_deterministic_pages() {
             starts_on: Some("2026-01-01".to_owned()),
             ends_on: Some("2026-01-31".to_owned()),
             account_id: Some(account.id.clone()),
+            budget_id: Some(budget.id),
             category_id: Some(dining.id.clone()),
             entry_type: Some("expense".to_owned()),
             search: Some("cafe".to_owned()),
@@ -332,6 +335,7 @@ fn lists_filtered_transaction_history_in_deterministic_pages() {
             starts_on: None,
             ends_on: None,
             account_id: Some(account.id.clone()),
+            budget_id: None,
             category_id: None,
             entry_type: None,
             search: None,
@@ -563,6 +567,7 @@ fn lists_effective_transactions_without_corrections_or_reversals() {
             starts_on: None,
             ends_on: None,
             account_id: Some(account.id),
+            budget_id: None,
             category_id: Some(groceries.id.clone()),
             entry_type: Some("expense".to_owned()),
             search: Some("corner market".to_owned()),
@@ -585,6 +590,7 @@ fn lists_effective_transactions_without_corrections_or_reversals() {
             starts_on: None,
             ends_on: None,
             account_id: None,
+            budget_id: None,
             category_id: None,
             entry_type: None,
             search: None,

@@ -39,6 +39,7 @@ export function HistoryPanel({
       startsOn: String(values.get("historyStartsOn") ?? "") || null,
       endsOn: String(values.get("historyEndsOn") ?? "") || null,
       accountId: String(values.get("historyAccountId") ?? "") || null,
+      budgetId: null,
       categoryId: String(values.get("historyCategoryId") ?? "") || null,
       entryType:
         (String(values.get("historyEntryType") ?? "") as TransactionHistoryInput["entryType"]) ||

@@ -86,6 +86,7 @@ impl FinanceRepository {
             return Err(ApplicationError::validation());
         }
         let account_id = request.account_id.as_deref().map(AccountId::parse).transpose()?;
+        let budget_id = request.budget_id.as_deref().map(BudgetId::parse).transpose()?;
         let category_id = request.category_id.as_deref().map(CategoryId::parse).transpose()?;
         let entry_type =
             request.entry_type.as_deref().map(validate_history_entry_type).transpose()?;
@@ -111,6 +112,7 @@ impl FinanceRepository {
                         request.starts_on.as_deref(),
                         request.ends_on.as_deref(),
                         account_id.as_ref().map(|value| value.as_str()),
+                        budget_id.as_ref().map(|value| value.as_str()),
                         category_id.as_ref().map(|value| value.as_str()),
                         entry_type,
                         search.as_deref(),
@@ -247,6 +249,7 @@ fn matches_history_request(
     starts_on: Option<&str>,
     ends_on: Option<&str>,
     account_id: Option<&str>,
+    budget_id: Option<&str>,
     category_id: Option<&str>,
     entry_type: Option<&str>,
     search: Option<&str>,
@@ -254,6 +257,7 @@ fn matches_history_request(
     starts_on.is_none_or(|value| transaction.occurred_on.as_str() >= value)
         && ends_on.is_none_or(|value| transaction.occurred_on.as_str() <= value)
         && account_id.is_none_or(|value| transaction.account_id == value)
+        && budget_id.is_none_or(|value| transaction.budget_id.as_deref() == Some(value))
         && category_id.is_none_or(|value| {
             transaction.category_id.as_deref() == Some(value)
                 || transaction.allocations.iter().any(|allocation| allocation.category_id == value)

@@ -1,46 +1,30 @@
 import type { BudgetDto } from "../../api/contracts";
 
-/** Renders budgets with controls that preserve historical data through archival. */
+/** Renders the list-first Budgets landing screen. */
 export function BudgetList({
   budgets,
-  disabled,
-  onArchive,
-  onEdit,
+  onSelect,
 }: {
   budgets: BudgetDto[];
-  disabled: boolean;
-  onArchive: (budget: BudgetDto) => void;
-  onEdit: (budget: BudgetDto) => void;
+  onSelect: (budgetId: string) => void;
 }) {
-  if (budgets.length === 0) return <p>No budgets yet.</p>;
+  if (budgets.length === 0) return <p>No budgets yet. Add one to start planning.</p>;
   return (
-    <ul className="record-list">
+    <ul className="budget-list">
       {budgets.map((budget) => (
         <li key={budget.id}>
-          <span>
-            {budget.name} · {budget.currency}
-            {budget.isArchived ? " · archived" : ""}
-          </span>
-          {!budget.isArchived && (
-            <span className="record-actions">
-              <button
-                className="secondary-button"
-                disabled={disabled}
-                onClick={() => onEdit(budget)}
-                type="button"
-              >
-                Edit
-              </button>
-              <button
-                className="danger-button"
-                disabled={disabled}
-                onClick={() => onArchive(budget)}
-                type="button"
-              >
-                Archive
-              </button>
+          <button className="budget-card" onClick={() => onSelect(budget.id)} type="button">
+            <span className="budget-card-copy">
+              <span className="budget-card-name">{budget.name}</span>
+              <span className="budget-card-meta">
+                {budget.currency}
+                {budget.isArchived ? " · archived" : " · active"}
+              </span>
             </span>
-          )}
+            <span aria-hidden="true" className="budget-card-arrow">
+              ›
+            </span>
+          </button>
         </li>
       ))}
     </ul>

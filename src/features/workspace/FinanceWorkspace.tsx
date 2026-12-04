@@ -5,6 +5,7 @@ import type {
   BudgetAllocationDto,
   BudgetDto,
   BudgetSummaryDto,
+  BudgetUpdateInput,
   CategoryDto,
   FinanceSummaryDto,
   TransactionAllocationInput,
@@ -61,6 +62,7 @@ export function FinanceWorkspace({
     startsOn: null,
     endsOn: null,
     accountId: null,
+    budgetId: null,
     categoryId: null,
     entryType: null,
     search: null,
@@ -78,6 +80,23 @@ export function FinanceWorkspace({
     startsOn: null,
     endsOn: null,
     accountId: null,
+    budgetId: null,
+    categoryId: null,
+    entryType: null,
+    search: null,
+    page: 0,
+    pageSize: 20,
+  });
+  /** Holds the selected budget and its server-filtered transaction page. */
+  const [selectedBudgetId, setSelectedBudgetId] = useState<string | null>(null);
+  const [budgetTransactions, setBudgetTransactions] = useState<TransactionDto[]>([]);
+  const [budgetTransactionTotalCount, setBudgetTransactionTotalCount] = useState(0);
+  /** Keeps budget-detail history filters separate from the account and global views. */
+  const [budgetHistoryRequest, setBudgetHistoryRequest] = useState<TransactionHistoryInput>({
+    startsOn: null,
+    endsOn: null,
+    accountId: null,
+    budgetId: null,
     categoryId: null,
     entryType: null,
     search: null,
@@ -101,6 +120,7 @@ export function FinanceWorkspace({
       nextHistory,
       nextSummary,
       nextAccountHistory,
+      nextBudgetHistory,
     ] = await Promise.all([
       commandClient.listBudgets(),
       commandClient.listCategories(),
@@ -111,6 +131,9 @@ export function FinanceWorkspace({
       accountHistoryRequest.accountId === null
         ? Promise.resolve(null)
         : commandClient.listTransactions(accountHistoryRequest),
+      budgetHistoryRequest.budgetId === null
+        ? Promise.resolve(null)
+        : commandClient.listTransactions(budgetHistoryRequest),
     ]);
     setBudgets(nextBudgets);
     setCategories(nextCategories);
@@ -123,7 +146,11 @@ export function FinanceWorkspace({
       setAccountTransactions(nextAccountHistory.transactions);
       setAccountTransactionTotalCount(nextAccountHistory.totalCount);
     }
-  }, [accountHistoryRequest, historyRequest]);
+    if (nextBudgetHistory !== null) {
+      setBudgetTransactions(nextBudgetHistory.transactions);
+      setBudgetTransactionTotalCount(nextBudgetHistory.totalCount);
+    }
+  }, [accountHistoryRequest, budgetHistoryRequest, historyRequest]);
 
   /** Loads a new Rust-authoritative history page without reproducing filtering in React. */
   async function loadHistory(request: TransactionHistoryInput) {
@@ -139,11 +166,26 @@ export function FinanceWorkspace({
     setAccountTransactions(history.transactions);
     setAccountTransactionTotalCount(history.totalCount);
   }
+  /** Loads protected budget history through the backend budget filter. */
+  async function loadBudgetHistory(request: TransactionHistoryInput) {
+    const history = await commandClient.listTransactions(request);
+    setBudgetHistoryRequest(request);
+    setBudgetTransactions(history.transactions);
+    setBudgetTransactionTotalCount(history.totalCount);
+  }
   /** Starts a selected account at the first page of its own filtered history. */
   function selectAccount(accountId: string) {
     const request = { ...accountHistoryRequest, accountId, page: 0 };
     setSelectedAccountId(accountId);
     void loadAccountHistory(request).catch(() =>
+      setErrorMessage("The operation could not be completed."),
+    );
+  }
+  /** Starts a selected budget at the first page of its associated transaction history. */
+  function selectBudget(budgetId: string) {
+    const request = { ...budgetHistoryRequest, budgetId, page: 0 };
+    setSelectedBudgetId(budgetId);
+    void loadBudgetHistory(request).catch(() =>
       setErrorMessage("The operation could not be completed."),
     );
   }
@@ -304,11 +346,9 @@ export function FinanceWorkspace({
     if (window.confirm(`Archive ${label}? Historical records will be retained.`))
       void mutate(archive).catch(() => undefined);
   }
-  /** Retains current editing capabilities while a dedicated dialog workflow is delivered later. */
-  function editBudget(budget: BudgetDto) {
-    const name = window.prompt("Budget name", budget.name);
-    if (name !== null)
-      void mutate(() => commandClient.updateBudget({ id: budget.id, name })).catch(() => undefined);
+  /** Updates budget display metadata from the selected-budget dialog. */
+  async function editBudget(input: BudgetUpdateInput) {
+    await mutate(() => commandClient.updateBudget(input));
   }
   /** Edits category display fields through existing Rust validation. */
   function editCategory(category: CategoryDto) {
@@ -383,17 +423,37 @@ export function FinanceWorkspace({
         budgets={budgets}
         categories={categories}
         disabled={disabled}
+        onAdjustTransaction={editTransaction}
         onArchive={(budget) =>
           confirmArchive(budget.name, () => commandClient.archiveBudget(budget.id))
         }
+        onBack={() => setSelectedBudgetId(null)}
         onEdit={editBudget}
+        onNextTransactionPage={() =>
+          void loadBudgetHistory({
+            ...budgetHistoryRequest,
+            page: budgetHistoryRequest.page + 1,
+          }).catch(() => setErrorMessage("The operation could not be completed."))
+        }
+        onPreviousTransactionPage={() =>
+          void loadBudgetHistory({
+            ...budgetHistoryRequest,
+            page: budgetHistoryRequest.page - 1,
+          }).catch(() => setErrorMessage("The operation could not be completed."))
+        }
         onRemoveAllocation={(allocation) =>
           confirmArchive("this plan", () => commandClient.removeBudgetAllocation(allocation.id))
         }
+        onReverseTransaction={reverseTransaction}
+        onSelectBudget={selectBudget}
         onSubmitAllocation={submitAllocation}
         onSubmitBudget={submitBudget}
         onSubmitSummary={submitBudgetSummary}
+        selectedBudgetId={selectedBudgetId}
         summary={budgetSummary}
+        transactionPage={budgetHistoryRequest.page}
+        transactionTotalCount={budgetTransactionTotalCount}
+        transactions={budgetTransactions}
       />
     ) : activeScreen === "accounts" ? (
       <AccountsScreen

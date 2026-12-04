@@ -255,6 +255,8 @@ pub struct TransactionHistoryRequest {
     pub ends_on: Option<String>,
     /// Restricts history to an account owned by the authenticated profile.
     pub account_id: Option<String>,
+    /// Restricts history to entries associated with one authenticated-profile budget.
+    pub budget_id: Option<String>,
     /// Restricts history to a direct category or category split.
     pub category_id: Option<String>,
     /// Restricts history to one reviewed ledger entry type.
