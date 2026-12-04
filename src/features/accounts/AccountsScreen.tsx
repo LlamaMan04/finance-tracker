@@ -92,7 +92,7 @@ export function AccountsScreen({
               budgets={budgets}
               categories={categories}
               disabled={disabled}
-              initialAccountId={selectedAccount.id}
+              fixedAccountId={selectedAccount.id}
               onSubmit={async (input) => {
                 await onCreateTransaction(input);
                 setIsCreatingTransaction(false);

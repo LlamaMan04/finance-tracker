@@ -11,25 +11,37 @@ interface AllocationRow extends TransactionAllocationInput {
   id: string;
 }
 
+/** Formats the local current day for a native date input without a UTC date shift. */
+function getTodayDate() {
+  const today = new Date();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${today.getFullYear()}-${month}-${day}`;
+}
+
 /** Captures immutable income or expense entry input and delegates validation to Rust. */
 export function TransactionEntryForm({
   accounts,
   budgets,
   categories,
   disabled,
-  initialAccountId,
+  fixedAccountId,
   onSubmit,
 }: {
   accounts: AccountDto[];
   budgets: BudgetDto[];
   categories: CategoryDto[];
   disabled: boolean;
-  initialAccountId?: string;
+  /** Supplies the active account when the form is opened from account detail. */
+  fixedAccountId?: string;
   onSubmit: (input: Record<string, string | TransactionAllocationInput[]>) => Promise<void>;
 }) {
   const [kind, setKind] = useState<"income" | "expense">("expense");
   const [isSplit, setIsSplit] = useState(false);
   const [allocationRows, setAllocationRows] = useState<AllocationRow[]>([]);
+  const [showPayee, setShowPayee] = useState(false);
+  const [showDescription, setShowDescription] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
   const activeAccounts = accounts.filter((account) => !account.isArchived);
   const eligibleCategories = categories.filter(
     (category) => !category.isArchived && category.categoryKind === kind,
@@ -39,24 +51,35 @@ export function TransactionEntryForm({
   function addSplit() {
     setAllocationRows((rows) => [...rows, { id: crypto.randomUUID(), categoryId: "", amount: "" }]);
   }
+  /** Applies the domain sign convention after the user enters an unsigned amount. */
+  function signedAmount(amount: string) {
+    const unsignedAmount = amount.replace(/^-/, "");
+    return kind === "expense" ? `-${unsignedAmount}` : unsignedAmount;
+  }
   /** Submits form fields with exact amount strings and clear temporary split state after success. */
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
+    /** Derives currency from the selected account so transactions cannot disagree with it. */
+    const accountId = fixedAccountId ?? String(values.get("transactionAccountId") ?? "");
+    const account = accounts.find((candidate) => candidate.id === accountId);
     void onSubmit({
-      accountId: String(values.get("transactionAccountId") ?? ""),
+      accountId,
       budgetId: String(values.get("transactionBudgetId") ?? ""),
       categoryId: String(values.get("transactionCategoryId") ?? ""),
       entryType: kind,
-      amount: String(values.get("transactionAmount") ?? ""),
-      currency: String(values.get("transactionCurrency") ?? ""),
+      amount: signedAmount(String(values.get("transactionAmount") ?? "")),
+      currency: account?.currency ?? "",
       occurredOn: String(values.get("transactionOccurredOn") ?? ""),
       payee: String(values.get("transactionPayee") ?? ""),
       description: String(values.get("transactionDescription") ?? ""),
       notes: String(values.get("transactionNotes") ?? ""),
       allocations: isSplit
-        ? allocationRows.map(({ categoryId, amount }) => ({ categoryId, amount }))
+        ? allocationRows.map(({ categoryId, amount }) => ({
+            categoryId,
+            amount: signedAmount(amount),
+          }))
         : [],
     })
       .then(() => {
@@ -64,6 +87,9 @@ export function TransactionEntryForm({
         setKind("expense");
         setIsSplit(false);
         setAllocationRows([]);
+        setShowPayee(false);
+        setShowDescription(false);
+        setShowNotes(false);
       })
       .catch(() => undefined);
   }
@@ -71,22 +97,21 @@ export function TransactionEntryForm({
   return (
     <section className="content-card" aria-labelledby="entry-heading">
       <h3 id="entry-heading">Add income or expense</h3>
-      <p>Use positive amounts for income and negative amounts for expenses.</p>
+      <p>The transaction type determines whether the amount is added or subtracted.</p>
       <form className="compact-form" onSubmit={submit}>
-        <label htmlFor="transaction-account">Account</label>
-        <select
-          defaultValue={initialAccountId ?? ""}
-          id="transaction-account"
-          name="transactionAccountId"
-          required
-        >
-          <option value="">Choose an account</option>
-          {activeAccounts.map((account) => (
-            <option key={account.id} value={account.id}>
-              {account.name} ({account.currency})
-            </option>
-          ))}
-        </select>
+        {!fixedAccountId && (
+          <>
+            <label htmlFor="transaction-account">Account</label>
+            <select id="transaction-account" name="transactionAccountId" required>
+              <option value="">Choose an account</option>
+              {activeAccounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name} ({account.currency})
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <label htmlFor="transaction-kind">Type</label>
         <select
           id="transaction-kind"
@@ -99,6 +124,22 @@ export function TransactionEntryForm({
           <option value="expense">Expense</option>
           <option value="income">Income</option>
         </select>
+        <label htmlFor="transaction-amount">Amount</label>
+        <input
+          id="transaction-amount"
+          inputMode="decimal"
+          name="transactionAmount"
+          pattern="[0-9]+(\.[0-9]{1,2})?"
+          required
+        />
+        <label htmlFor="transaction-occurred-on">Date</label>
+        <input
+          defaultValue={getTodayDate()}
+          id="transaction-occurred-on"
+          name="transactionOccurredOn"
+          required
+          type="date"
+        />
         <label className="checkbox-label">
           <input
             checked={isSplit}
@@ -127,8 +168,7 @@ export function TransactionEntryForm({
           <fieldset>
             <legend>Category splits</legend>
             <p>
-              Each regular money amount must use the transaction sign and total the transaction
-              amount.
+              Split amounts must total the transaction amount.
             </p>
             {allocationRows.map((row, index) => (
               <div className="split-row" key={row.id}>
@@ -203,30 +243,39 @@ export function TransactionEntryForm({
               </option>
             ))}
         </select>
-        <label htmlFor="transaction-amount">Amount</label>
-        <input
-          id="transaction-amount"
-          inputMode="decimal"
-          name="transactionAmount"
-          pattern="-?[0-9]+(\.[0-9]{1,2})?"
-          required
-        />
-        <label htmlFor="transaction-currency">Currency</label>
-        <input
-          defaultValue="USD"
-          id="transaction-currency"
-          maxLength={3}
-          name="transactionCurrency"
-          required
-        />
-        <label htmlFor="transaction-occurred-on">Date</label>
-        <input id="transaction-occurred-on" name="transactionOccurredOn" required type="date" />
-        <label htmlFor="transaction-payee">Payee (optional)</label>
-        <input id="transaction-payee" maxLength={200} name="transactionPayee" />
-        <label htmlFor="transaction-description">Description (optional)</label>
-        <input id="transaction-description" maxLength={500} name="transactionDescription" />
-        <label htmlFor="transaction-notes">Notes (optional)</label>
-        <textarea id="transaction-notes" maxLength={4000} name="transactionNotes" />
+        {!showPayee && (
+          <button className="form-link" onClick={() => setShowPayee(true)} type="button">
+            + Payee
+          </button>
+        )}
+        {showPayee && (
+          <>
+            <label htmlFor="transaction-payee">Payee</label>
+            <input id="transaction-payee" maxLength={200} name="transactionPayee" />
+          </>
+        )}
+        {!showDescription && (
+          <button className="form-link" onClick={() => setShowDescription(true)} type="button">
+            + Description
+          </button>
+        )}
+        {showDescription && (
+          <>
+            <label htmlFor="transaction-description">Description</label>
+            <input id="transaction-description" maxLength={500} name="transactionDescription" />
+          </>
+        )}
+        {!showNotes && (
+          <button className="form-link" onClick={() => setShowNotes(true)} type="button">
+            + Notes
+          </button>
+        )}
+        {showNotes && (
+          <>
+            <label htmlFor="transaction-notes">Notes</label>
+            <textarea id="transaction-notes" maxLength={4000} name="transactionNotes" />
+          </>
+        )}
         <button disabled={disabled}>Record transaction</button>
       </form>
     </section>

@@ -88,17 +88,18 @@ export function AccountDetail({
       <section className="content-card account-detail" aria-labelledby="account-detail-heading">
         <div className="account-detail-heading">
           <div>
-            <p className="eyebrow">Selected account</p>
             <h3 id="account-detail-heading">{account.name}</h3>
+          </div>
+          <div className="account-detail-summary">
             <p>
               {formatAccountType(account.accountType)} · {account.currency}
               {account.isArchived ? " · archived" : ""}
             </p>
-          </div>
-          <div className="account-total">
-            <strong className={`money-${moneyTone(balanceAmount)}`}>
-              {balance?.balance.formattedAmount ?? "—"}
-            </strong>
+            <div className="account-total">
+              <strong className={`money-${moneyTone(balanceAmount)}`}>
+                {balance?.balance.formattedAmount ?? "—"}
+              </strong>
+            </div>
           </div>
         </div>
         {account.accountType === "credit_card" && (
