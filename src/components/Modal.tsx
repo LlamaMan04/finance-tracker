@@ -24,12 +24,7 @@ export function Modal({
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <section
-        aria-labelledby={headingId}
-        aria-modal="true"
-        className="modal-card"
-        role="dialog"
-      >
+      <section aria-labelledby={headingId} aria-modal="true" className="modal-card" role="dialog">
         <div className="modal-heading">
           <h3 id={headingId}>{title}</h3>
           <button

@@ -372,16 +372,16 @@ export function FinanceWorkspace({
       title: "Record transfer",
       onConfirm: async () => {
         await mutate(async () => {
-      const transfer = await commandClient.createTransfer({
-        sourceAccountId: String(values.get("transferSourceAccountId") ?? ""),
-        destinationAccountId: String(values.get("transferDestinationAccountId") ?? ""),
-        amount: String(values.get("transferAmount") ?? ""),
-        currency: String(values.get("transferCurrency") ?? ""),
-        occurredOn: String(values.get("transferOccurredOn") ?? ""),
-      });
-      setLastRecordedTransfer(transfer);
-      setLastRecordedTransaction(null);
-      form.reset();
+          const transfer = await commandClient.createTransfer({
+            sourceAccountId: String(values.get("transferSourceAccountId") ?? ""),
+            destinationAccountId: String(values.get("transferDestinationAccountId") ?? ""),
+            amount: String(values.get("transferAmount") ?? ""),
+            currency: String(values.get("transferCurrency") ?? ""),
+            occurredOn: String(values.get("transferOccurredOn") ?? ""),
+          });
+          setLastRecordedTransfer(transfer);
+          setLastRecordedTransaction(null);
+          form.reset();
         });
       },
     });

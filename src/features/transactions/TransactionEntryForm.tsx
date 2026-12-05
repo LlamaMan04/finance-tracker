@@ -167,9 +167,7 @@ export function TransactionEntryForm({
         {isSplit && (
           <fieldset>
             <legend>Category splits</legend>
-            <p>
-              Split amounts must total the transaction amount.
-            </p>
+            <p>Split amounts must total the transaction amount.</p>
             {allocationRows.map((row, index) => (
               <div className="split-row" key={row.id}>
                 <label htmlFor={`split-category-${row.id}`}>Split {index + 1} category</label>
