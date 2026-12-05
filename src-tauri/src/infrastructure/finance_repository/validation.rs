@@ -120,6 +120,27 @@ pub(super) fn archive(
     })
 }
 
+/// Restores exactly one profile-owned record so it can be used in new activity again.
+pub(super) fn unarchive(
+    database: &Database,
+    scope: &ProfileScope,
+    table: &str,
+    id: &str,
+) -> Result<(), ApplicationError> {
+    let statement = format!(
+        "UPDATE {table} SET is_archived = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE profile_id = ?1 AND id = ?2 AND is_archived = 1"
+    );
+    database.in_transaction(|transaction| {
+        let changed = transaction
+            .execute(&statement, params![scope.profile_id().as_str(), id])
+            .map_err(|_| ApplicationError::internal())?;
+        if changed != 1 {
+            return Err(ApplicationError::not_found());
+        }
+        Ok(())
+    })
+}
+
 /// Creates an opaque, validated identifier without accepting a caller-controlled persistence key.
 pub(super) fn new_id(prefix: &str) -> String {
     format!("{prefix}-{}", Uuid::new_v4())

@@ -245,6 +245,19 @@ pub fn archive_budget(
         .map_err(safe_error)
 }
 
+/// Restores an archived budget so it may be used for future planning and transactions.
+#[tauri::command]
+pub fn unarchive_budget(
+    service: State<'_, LocalProfileService>,
+    id: String,
+) -> Result<(), ApplicationError> {
+    service
+        .with_active_profile(|scope, database| {
+            FinanceRepository::unarchive_budget(database, scope, &id)
+        })
+        .map_err(safe_error)
+}
+
 /// Lists planned category amounts for the active protected profile.
 #[tauri::command]
 pub fn list_budget_allocations(

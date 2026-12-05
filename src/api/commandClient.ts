@@ -83,6 +83,10 @@ export class FinanceCommandClient {
   async archiveBudget(id: string): Promise<void> {
     await this.invokeCommand<void>("archive_budget", { id });
   }
+  /** Restores an archived budget for future planning and transaction association. */
+  async unarchiveBudget(id: string): Promise<void> {
+    await this.invokeCommand<void>("unarchive_budget", { id });
+  }
   /** Lists protected planned category amounts for all active-profile budgets. */
   async listBudgetAllocations(): Promise<BudgetAllocationDto[]> {
     return this.invokeCommand<BudgetAllocationDto[]>("list_budget_allocations");

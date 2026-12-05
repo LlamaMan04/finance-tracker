@@ -198,11 +198,44 @@ export function FinanceWorkspace({
   }
   /** Starts a selected budget at the first page of its associated transaction history. */
   function selectBudget(budgetId: string) {
-    const request = { ...budgetHistoryRequest, budgetId, page: 0 };
+    const request = { ...budgetHistoryRequest, budgetId, startsOn: null, endsOn: null, page: 0 };
     setSelectedBudgetId(budgetId);
     void loadBudgetHistory(request).catch(() =>
       setErrorMessage("The operation could not be completed."),
     );
+  }
+  /** Loads transactions constrained to the selected budget period. */
+  function selectBudgetPeriod(startsOn: string, endsOn: string) {
+    void loadBudgetHistory({
+      ...budgetHistoryRequest,
+      startsOn,
+      endsOn,
+      page: 0,
+    }).catch(() => setErrorMessage("The operation could not be completed."));
+  }
+
+  /** Moves a derived period by recreating its plans under the new inclusive dates. */
+  async function editBudgetPeriod(
+    allocations: BudgetAllocationDto[],
+    periodStartsOn: string,
+    periodEndsOn: string,
+  ) {
+    await mutate(async () => {
+      for (const allocation of allocations) {
+        const budget = budgets.find((candidate) => candidate.id === allocation.budgetId);
+        await commandClient.upsertBudgetAllocation({
+          budgetId: allocation.budgetId,
+          categoryId: allocation.categoryId,
+          periodStartsOn,
+          periodEndsOn,
+          plannedAmount: allocation.planned.amount,
+          currency: budget?.currency ?? "USD",
+          notes: allocation.notes,
+        });
+        await commandClient.removeBudgetAllocation(allocation.id);
+      }
+    });
+    selectBudgetPeriod(periodStartsOn, periodEndsOn);
   }
 
   useEffect(() => {
@@ -454,16 +487,19 @@ export function FinanceWorkspace({
       />
     ) : activeScreen === "budgets" ? (
       <BudgetsScreen
+        accounts={accounts}
         allocations={budgetAllocations}
         budgets={budgets}
         categories={categories}
         disabled={disabled}
+        onAddTransaction={createTransaction}
         onAdjustTransaction={editTransaction}
         onArchive={(budget) =>
           confirmArchive(budget.name, () => commandClient.archiveBudget(budget.id))
         }
         onBack={() => setSelectedBudgetId(null)}
         onEdit={editBudget}
+        onEditPeriod={editBudgetPeriod}
         onNextTransactionPage={() =>
           void loadBudgetHistory({
             ...budgetHistoryRequest,
@@ -481,9 +517,19 @@ export function FinanceWorkspace({
         }
         onReverseTransaction={reverseTransaction}
         onSelectBudget={selectBudget}
+        onSelectPeriod={selectBudgetPeriod}
         onSubmitAllocation={submitAllocation}
         onSubmitBudget={submitBudget}
         onSubmitSummary={submitBudgetSummary}
+        onUnarchive={(budget) =>
+          requestConfirmation({
+            confirmLabel: "Unarchive",
+            isDestructive: false,
+            message: `Restore ${budget.name} for future planning and transactions?`,
+            title: "Unarchive budget",
+            onConfirm: () => mutate(() => commandClient.unarchiveBudget(budget.id)),
+          })
+        }
         selectedBudgetId={selectedBudgetId}
         summary={budgetSummary}
         transactionPage={budgetHistoryRequest.page}

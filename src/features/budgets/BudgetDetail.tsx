@@ -1,280 +1,39 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import type {
-  BudgetAllocationDto,
-  BudgetDto,
-  BudgetSummaryDto,
-  BudgetUpdateInput,
-  CategoryDto,
-  TransactionEditInput,
-  TransactionDto,
-} from "../../api/contracts";
-import { TransactionAdjustmentForm } from "../accounts/AccountDetail";
-import { AllocationManager } from "./AllocationManager";
+import { useMemo, useState, type FormEvent } from "react";
+import type { BudgetAllocationDto, BudgetDto, BudgetSummaryDto, BudgetUpdateInput, CategoryDto, TransactionDto } from "../../api/contracts";
+import { Modal } from "../../components/Modal";
 import { BudgetPeriodSummary } from "./BudgetPeriodSummary";
 
-/** Renders the selected budget's planning, results, and associated ledger activity. */
-export function BudgetDetail({
-  allocations,
-  budget,
-  categories,
-  disabled,
-  onAdjustTransaction,
-  onArchive,
-  onBack,
-  onEdit,
-  onNextPage,
-  onPreviousPage,
-  onRemoveAllocation,
-  onReverseTransaction,
-  onSubmitAllocation,
-  onSubmitSummary,
-  page,
-  summary,
-  totalCount,
-  transactions,
-}: {
-  allocations: BudgetAllocationDto[];
-  budget: BudgetDto;
-  categories: CategoryDto[];
-  disabled: boolean;
-  onAdjustTransaction: (input: TransactionEditInput) => Promise<void>;
-  onArchive: (budget: BudgetDto) => void;
-  onBack: () => void;
-  onEdit: (input: BudgetUpdateInput) => Promise<void>;
-  onNextPage: () => void;
-  onPreviousPage: () => void;
-  onRemoveAllocation: (allocation: BudgetAllocationDto) => void;
-  onReverseTransaction: (transaction: TransactionDto) => void;
-  onSubmitAllocation: (event: FormEvent<HTMLFormElement>) => void;
-  onSubmitSummary: (event: FormEvent<HTMLFormElement>) => void;
-  page: number;
-  summary: BudgetSummaryDto | null;
-  totalCount: number;
-  transactions: TransactionDto[];
+/** Displays budget periods first, with planning changes isolated in dialogs. */
+export function BudgetDetail({ allocations, budget, categories, disabled, onArchive, onBack, onEdit, onOpenPeriod, onSubmitAllocation, onSubmitSummary, onUnarchive, summary, transactions }: {
+  allocations: BudgetAllocationDto[]; budget: BudgetDto; categories: CategoryDto[]; disabled: boolean; onArchive: (budget: BudgetDto) => void;
+  onBack: () => void; onEdit: (input: BudgetUpdateInput) => Promise<void>; onOpenPeriod: (startsOn: string, endsOn: string) => void;
+  onSubmitAllocation: (event: FormEvent<HTMLFormElement>) => void; onSubmitSummary: (event: FormEvent<HTMLFormElement>) => void;
+  onUnarchive: (budget: BudgetDto) => void; summary: BudgetSummaryDto | null; transactions: TransactionDto[];
 }) {
-  /** Keeps the editable transaction local to its dedicated dialog. */
-  const [transactionToAdjust, setTransactionToAdjust] = useState<TransactionDto | null>(null);
-  /** Keeps budget metadata editing out of the detail layout. */
-  const [isEditingBudget, setIsEditingBudget] = useState(false);
-  const canAdjust = (transaction: TransactionDto) =>
-    transaction.entryType === "income" || transaction.entryType === "expense";
-  return (
-    <section aria-labelledby="budget-detail-heading" className="screen-stack budget-detail-screen">
-      <div className="screen-heading">
-        <button
-          aria-label="Back to budgets"
-          className="icon-button secondary-button"
-          onClick={onBack}
-          title="Back to budgets"
-          type="button"
-        >
-          ←
-        </button>
-        {!budget.isArchived && (
-          <button
-            aria-label="Edit budget"
-            className="icon-button secondary-button"
-            disabled={disabled}
-            onClick={() => setIsEditingBudget(true)}
-            title="Edit budget"
-            type="button"
-          >
-            ✎
-          </button>
-        )}
-      </div>
-      <section className="content-card budget-detail">
-        <div className="budget-detail-heading">
-          <div>
-            <p className="eyebrow">Budget</p>
-            <h3 id="budget-detail-heading">{budget.name}</h3>
-          </div>
-          <p className="budget-card-meta">
-            {budget.currency}
-            {budget.isArchived ? " · archived" : " · active"}
-          </p>
-        </div>
-        {!budget.isArchived && (
-          <div className="budget-detail-actions">
-            <button
-              className="danger-button"
-              disabled={disabled}
-              onClick={() => onArchive(budget)}
-              type="button"
-            >
-              Archive budget
-            </button>
-          </div>
-        )}
-        <hr className="account-section-divider" />
-        <div className="budget-detail-grid">
-          <AllocationManager
-            allocations={allocations}
-            budgets={[budget]}
-            categories={categories}
-            disabled={disabled}
-            onRemove={onRemoveAllocation}
-            onSubmit={onSubmitAllocation}
-          />
-          <BudgetPeriodSummary budgets={[budget]} onSubmit={onSubmitSummary} summary={summary} />
-        </div>
-        <hr className="account-section-divider" />
-        <div className="account-transactions-heading">
-          <h4>Transactions</h4>
-          <p>Transactions associated with this budget.</p>
-        </div>
-        {transactions.length === 0 ? (
-          <p>No transactions have been recorded for this budget.</p>
-        ) : (
-          <ul className="record-list account-transaction-list">
-            {transactions.map((transaction) => (
-              <li key={transaction.id}>
-                <div>
-                  <strong>{transaction.amount.formattedAmount}</strong>
-                  <span>
-                    {transaction.occurredOn} · {transaction.entryType}
-                    {transaction.payee ? ` · ${transaction.payee}` : ""}
-                    {transaction.description ? ` · ${transaction.description}` : ""}
-                  </span>
-                </div>
-                {canAdjust(transaction) && (
-                  <button
-                    aria-label="Edit transaction"
-                    className="icon-button secondary-button"
-                    disabled={disabled}
-                    onClick={() => setTransactionToAdjust(transaction)}
-                    title="Edit transaction"
-                    type="button"
-                  >
-                    ✎
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="record-actions">
-          <button
-            className="secondary-button"
-            disabled={disabled || page === 0}
-            onClick={onPreviousPage}
-            type="button"
-          >
-            Previous page
-          </button>
-          <button
-            className="secondary-button"
-            disabled={disabled || (page + 1) * 20 >= totalCount}
-            onClick={onNextPage}
-            type="button"
-          >
-            Next page
-          </button>
-        </div>
-      </section>
-      {isEditingBudget && (
-        <Modal title="Edit budget" onClose={() => setIsEditingBudget(false)}>
-          <BudgetEditForm
-            budget={budget}
-            disabled={disabled}
-            onCancel={() => setIsEditingBudget(false)}
-            onSubmit={async (input) => {
-              await onEdit(input);
-              setIsEditingBudget(false);
-            }}
-          />
-        </Modal>
-      )}
-      {transactionToAdjust && (
-        <Modal title="Edit transaction" onClose={() => setTransactionToAdjust(null)}>
-          <TransactionAdjustmentForm
-            categories={categories}
-            disabled={disabled}
-            onCancel={() => setTransactionToAdjust(null)}
-            onReverse={() => onReverseTransaction(transactionToAdjust)}
-            onSubmit={async (input) => {
-              await onAdjustTransaction(input);
-              setTransactionToAdjust(null);
-            }}
-            transaction={transactionToAdjust}
-          />
-        </Modal>
-      )}
+  const [isAddingPeriod, setIsAddingPeriod] = useState(false); const [isEditingBudget, setIsEditingBudget] = useState(false); const [showPerformance, setShowPerformance] = useState(false);
+  /** Groups category plans into the user-facing period records, newest first. */
+  const periods = useMemo(() => Object.entries(allocations.reduce<Record<string, BudgetAllocationDto[]>>((groups, allocation) => { const key = `${allocation.periodStartsOn}|${allocation.periodEndsOn}`; (groups[key] ??= []).push(allocation); return groups; }, {})).map(([key, periodAllocations]) => ({ key, startsOn: periodAllocations[0].periodStartsOn, endsOn: periodAllocations[0].periodEndsOn, count: periodAllocations.length })).sort((left, right) => right.endsOn.localeCompare(left.endsOn)), [allocations]);
+  const editable = !budget.isArchived;
+  return <section className="screen-stack budget-detail-screen" aria-labelledby="budget-detail-heading">
+    <div className="screen-heading"><button aria-label="Back to budgets" className="icon-button secondary-button" onClick={onBack} type="button">←</button>{editable && <button aria-label="Edit budget" className="icon-button secondary-button" disabled={disabled} onClick={() => setIsEditingBudget(true)} type="button">✎</button>}</div>
+    <section className="content-card budget-detail"><div className="budget-detail-heading"><div><p className="eyebrow">Budget</p><h2 id="budget-detail-heading">{budget.name}</h2></div><p className="budget-card-meta">{budget.currency}{budget.isArchived ? " · archived" : " · active"}</p></div>
+      {budget.isArchived && <p>This archived budget is read-only. Its periods and transactions remain available for reference.</p>}
+      <hr className="account-section-divider"/><div className="account-transactions-heading"><h3>Budget periods</h3><p>Current and historical periods, with the newest first.</p></div>
+      {editable && <button aria-label="Add budget period" className="icon-button" disabled={disabled} onClick={() => setIsAddingPeriod(true)} title="Add budget period" type="button">+</button>}
+      {periods.length === 0 ? <p>No budget periods yet. Add one to start planning.</p> : <ul className="budget-list">{periods.map((period) => <li key={period.key}><button className="budget-card" onClick={() => onOpenPeriod(period.startsOn, period.endsOn)} type="button"><span className="budget-card-copy"><span className="budget-card-name">{period.startsOn} to {period.endsOn}</span><span className="budget-card-meta">{period.count} planned categor{period.count === 1 ? "y" : "ies"}</span></span><span aria-hidden="true" className="budget-card-arrow">›</span></button></li>)}</ul>}
+      <hr className="account-section-divider"/><div className="account-transactions-heading"><h3>Current transactions</h3><p>Recent transactions associated with this budget.</p></div>
+      {transactions.length === 0 ? <p>No transactions have been recorded for this budget.</p> : <ul className="record-list account-transaction-list">{transactions.map((transaction) => <li key={transaction.id}><span>{transaction.occurredOn} · {transaction.amount.formattedAmount} · {transaction.entryType}{transaction.payee ? ` · ${transaction.payee}` : ""}</span></li>)}</ul>}
+      <div className="record-actions"><button className="secondary-button" onClick={() => setShowPerformance(true)} type="button">Budget performance</button></div>
+      {editable && <div className="budget-detail-actions"><button className="danger-button" disabled={disabled} onClick={() => onArchive(budget)} type="button">Archive budget</button></div>}
+      {budget.isArchived && <div className="budget-detail-actions"><button className="secondary-button" disabled={disabled} onClick={() => onUnarchive(budget)} type="button">Unarchive budget</button></div>}
     </section>
-  );
+    {isAddingPeriod && <Modal title="Add budget period" onClose={() => setIsAddingPeriod(false)}><PeriodPlanForm budget={budget} categories={categories} disabled={disabled} onSubmit={(event) => { onSubmitAllocation(event); setIsAddingPeriod(false); }}/></Modal>}
+    {isEditingBudget && <Modal title="Edit budget" onClose={() => setIsEditingBudget(false)}><form className="compact-form" onSubmit={(event) => { event.preventDefault(); void onEdit({ id: budget.id, name: String(new FormData(event.currentTarget).get("budgetName")) }).then(() => setIsEditingBudget(false)); }}><label htmlFor="edit-budget-name">Name</label><input defaultValue={budget.name} id="edit-budget-name" maxLength={100} name="budgetName" required/><button disabled={disabled}>Save budget</button></form></Modal>}
+    {showPerformance && <Modal title="Budget performance" onClose={() => setShowPerformance(false)}><BudgetPeriodSummary budgets={[budget]} onSubmit={onSubmitSummary} summary={summary}/></Modal>}
+  </section>;
 }
 
-/** Provides the shared dialog treatment used by the account and budget workflows. */
-function Modal({
-  children,
-  onClose,
-  title,
-}: {
-  children: ReactNode;
-  onClose: () => void;
-  title: string;
-}) {
-  return (
-    <div className="modal-backdrop" role="presentation">
-      <section
-        aria-labelledby="budget-modal-heading"
-        aria-modal="true"
-        className="modal-card"
-        role="dialog"
-      >
-        <div className="modal-heading">
-          <h3 id="budget-modal-heading">{title}</h3>
-          <button
-            aria-label={`Close ${title}`}
-            className="secondary-button"
-            onClick={onClose}
-            type="button"
-          >
-            Close
-          </button>
-        </div>
-        {children}
-      </section>
-    </div>
-  );
-}
-
-/** Changes only the mutable budget name; its currency remains the ledger contract. */
-function BudgetEditForm({
-  budget,
-  disabled,
-  onCancel,
-  onSubmit,
-}: {
-  budget: BudgetDto;
-  disabled: boolean;
-  onCancel: () => void;
-  onSubmit: (input: BudgetUpdateInput) => Promise<void>;
-}) {
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const values = new FormData(event.currentTarget);
-    void onSubmit({ id: budget.id, name: String(values.get("budgetName") ?? "") }).catch(
-      () => undefined,
-    );
-  }
-  return (
-    <form className="compact-form" onSubmit={submit}>
-      <label htmlFor="edit-budget-name">Name</label>
-      <input
-        defaultValue={budget.name}
-        id="edit-budget-name"
-        maxLength={100}
-        name="budgetName"
-        required
-      />
-      <p>Currency cannot be changed after budget creation.</p>
-      <div className="record-actions">
-        <button disabled={disabled}>Save budget</button>
-        <button className="secondary-button" disabled={disabled} onClick={onCancel} type="button">
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
+/** Starts a period by saving its first category plan; periods are derived from their plans. */
+function PeriodPlanForm({ budget, categories, disabled, onSubmit }: { budget: BudgetDto; categories: CategoryDto[]; disabled: boolean; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
+  return <form className="compact-form" onSubmit={onSubmit}><input name="allocationBudgetId" type="hidden" value={budget.id}/><label htmlFor="allocation-category">Category</label><select id="allocation-category" name="allocationCategoryId" required><option value="">Choose a category</option>{categories.filter((category) => !category.isArchived).map((category) => <option key={category.id} value={category.id}>{category.name} ({category.categoryKind})</option>)}</select><label htmlFor="allocation-period-start">Period starts</label><input id="allocation-period-start" name="allocationPeriodStartsOn" required type="date"/><label htmlFor="allocation-period-end">Period ends</label><input id="allocation-period-end" name="allocationPeriodEndsOn" required type="date"/><label htmlFor="allocation-planned">Planned amount</label><input id="allocation-planned" inputMode="decimal" name="allocationPlannedAmount" pattern="-?[0-9]+(\\.[0-9]{1,2})?" required/><label htmlFor="allocation-notes">Notes (optional)</label><input id="allocation-notes" maxLength={500} name="allocationNotes"/><button disabled={disabled}>Save period</button></form>;
 }

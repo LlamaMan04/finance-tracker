@@ -3,7 +3,8 @@
 use super::FinanceRepository;
 use super::mappers::{account_from_row, budget_from_row, category_from_row};
 use super::validation::{
-    archive, new_id, validate_account_type, validate_category_kind, validate_color, validate_text,
+    archive, new_id, unarchive, validate_account_type, validate_category_kind, validate_color,
+    validate_text,
 };
 use crate::application::ApplicationError;
 use crate::application::contracts::{AccountDto, BudgetDto, CategoryDto};
@@ -75,6 +76,15 @@ impl FinanceRepository {
         id: &str,
     ) -> Result<(), ApplicationError> {
         archive(database, scope, "budgets", BudgetId::parse(id)?.as_str())
+    }
+
+    /// Restores a budget without altering its retained allocations or transactions.
+    pub fn unarchive_budget(
+        database: &Database,
+        scope: &ProfileScope,
+        id: &str,
+    ) -> Result<(), ApplicationError> {
+        unarchive(database, scope, "budgets", BudgetId::parse(id)?.as_str())
     }
 
     /// Returns categories in their configured deterministic order.
