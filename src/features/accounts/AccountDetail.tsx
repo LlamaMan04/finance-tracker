@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import type {
   AccountBalanceDto,
   AccountDto,
@@ -8,6 +8,7 @@ import type {
   TransactionDto,
 } from "../../api/contracts";
 import { formatAccountType, moneyTone } from "./formatMoney";
+import { Modal } from "../../components/Modal";
 
 /** Renders one selected account with its server-filtered transaction page. */
 export function AccountDetail({
@@ -207,41 +208,6 @@ export function AccountDetail({
         </Modal>
       )}
     </section>
-  );
-}
-
-/** Renders an accessible application modal without relying on a browser prompt. */
-function Modal({
-  children,
-  onClose,
-  title,
-}: {
-  children: ReactNode;
-  onClose: () => void;
-  title: string;
-}) {
-  return (
-    <div className="modal-backdrop" role="presentation">
-      <section
-        aria-modal="true"
-        aria-labelledby="account-modal-heading"
-        className="modal-card"
-        role="dialog"
-      >
-        <div className="modal-heading">
-          <h3 id="account-modal-heading">{title}</h3>
-          <button
-            aria-label={`Close ${title}`}
-            className="secondary-button"
-            onClick={onClose}
-            type="button"
-          >
-            Close
-          </button>
-        </div>
-        {children}
-      </section>
-    </div>
   );
 }
 

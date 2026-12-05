@@ -24,7 +24,9 @@ import { OverviewScreen } from "../overview/OverviewScreen";
 import { SettingsScreen } from "../settings/SettingsScreen";
 import { TransactionsScreen } from "../transactions/TransactionsScreen";
 import { ErrorNotice } from "../../components/ErrorNotice";
+import { Modal } from "../../components/Modal";
 import { useThemePreference } from "../../state/useThemePreference";
+import { CategoryEditForm } from "../categories/CategoryEditForm";
 
 /** Reuses the narrow, typed Tauri client without storing protected values elsewhere. */
 const commandClient = new FinanceCommandClient();
@@ -39,6 +41,15 @@ interface FinanceWorkspaceProps {
 
 /** Holds exactly the fields required by the transaction screen before command-boundary conversion. */
 type TransactionFormInput = Record<string, string | TransactionAllocationInput[]>;
+
+/** Describes a destructive workspace action awaiting explicit approval. */
+interface ConfirmationDialog {
+  confirmLabel: string;
+  isDestructive: boolean;
+  message: string;
+  onConfirm: () => Promise<void>;
+  title: string;
+}
 
 /** Owns shared protected workspace data while screens own their presentation and transient forms. */
 export function FinanceWorkspace({
@@ -108,6 +119,10 @@ export function FinanceWorkspace({
   );
   const [lastRecordedTransfer, setLastRecordedTransfer] = useState<TransferDto | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  /** Holds the one workspace operation that requires confirmation before saving. */
+  const [confirmationDialog, setConfirmationDialog] = useState<ConfirmationDialog | null>(null);
+  /** Holds the category whose edit dialog is currently visible. */
+  const [categoryToEdit, setCategoryToEdit] = useState<CategoryDto | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   /** Reloads the protected reference data and active history query after an approved mutation. */
@@ -312,14 +327,18 @@ export function FinanceWorkspace({
     setLastRecordedTransaction(transaction);
     setLastRecordedTransfer(null);
   }
-  /** Records a reviewed paired transfer only after an explicit confirmation. */
+  /** Opens an in-app approval dialog before recording immutable paired entries. */
   function submitTransfer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
-    if (!window.confirm("Record this transfer? It creates immutable entries in both accounts."))
-      return;
-    void mutate(async () => {
+    setConfirmationDialog({
+      confirmLabel: "Record transfer",
+      isDestructive: false,
+      message: "Record this transfer? It creates immutable entries in both accounts.",
+      title: "Record transfer",
+      onConfirm: async () => {
+        await mutate(async () => {
       const transfer = await commandClient.createTransfer({
         sourceAccountId: String(values.get("transferSourceAccountId") ?? ""),
         destinationAccountId: String(values.get("transferDestinationAccountId") ?? ""),
@@ -330,12 +349,19 @@ export function FinanceWorkspace({
       setLastRecordedTransfer(transfer);
       setLastRecordedTransaction(null);
       form.reset();
-    }).catch(() => undefined);
+        });
+      },
+    });
   }
   /** Removes a transaction from effective history while Rust retains its immutable audit record. */
   function reverseTransaction(transaction: TransactionDto) {
-    if (window.confirm("Remove this transaction from your history?"))
-      void mutate(() => commandClient.reverseTransaction(transaction.id)).catch(() => undefined);
+    requestConfirmation({
+      confirmLabel: "Remove transaction",
+      isDestructive: true,
+      message: "Remove this transaction from your history?",
+      title: "Remove transaction",
+      onConfirm: () => mutate(() => commandClient.reverseTransaction(transaction.id)),
+    });
   }
   /** Saves replacement transaction values before refreshing the account detail data. */
   async function editTransaction(input: TransactionEditInput) {
@@ -343,29 +369,38 @@ export function FinanceWorkspace({
   }
   /** Keeps archival confirmation close to the action that changes future availability. */
   function confirmArchive(label: string, archive: () => Promise<void>) {
-    if (window.confirm(`Archive ${label}? Historical records will be retained.`))
-      void mutate(archive).catch(() => undefined);
+    requestConfirmation({
+      confirmLabel: "Archive",
+      isDestructive: true,
+      message: `Archive ${label}? Historical records will be retained.`,
+      title: "Archive item",
+      onConfirm: () => mutate(archive),
+    });
+  }
+  /** Shows a consistent approval dialog for workspace changes that remove availability. */
+  function requestConfirmation(dialog: ConfirmationDialog) {
+    setConfirmationDialog(dialog);
   }
   /** Updates budget display metadata from the selected-budget dialog. */
   async function editBudget(input: BudgetUpdateInput) {
     await mutate(() => commandClient.updateBudget(input));
   }
-  /** Edits category display fields through existing Rust validation. */
+  /** Opens the category edit form without relying on sequential browser prompts. */
   function editCategory(category: CategoryDto) {
-    const name = window.prompt("Category name", category.name);
-    const categoryKind = window.prompt("Category kind: income or expense", category.categoryKind);
-    const color = window.prompt("Color label (optional)", category.color ?? "");
-    const sortOrder = window.prompt("Sort order", String(category.sortOrder));
-    if (name !== null && categoryKind !== null && color !== null && sortOrder !== null)
-      void mutate(() =>
-        commandClient.updateCategory({
-          id: category.id,
-          name,
-          categoryKind: categoryKind as "income" | "expense",
-          color: color || null,
-          sortOrder: Number(sortOrder),
-        }),
-      ).catch(() => undefined);
+    setCategoryToEdit(category);
+  }
+  /** Saves category metadata after the dialog's ordinary form validation passes. */
+  async function saveCategory(category: CategoryDto) {
+    await mutate(() =>
+      commandClient.updateCategory({
+        id: category.id,
+        name: category.name,
+        categoryKind: category.categoryKind,
+        color: category.color,
+        sortOrder: category.sortOrder,
+      }),
+    );
+    setCategoryToEdit(null);
   }
   /** Updates account display metadata from the account-detail modal. */
   async function editAccount(input: AccountUpdateInput) {
@@ -510,6 +545,43 @@ export function FinanceWorkspace({
     >
       <ErrorNotice message={errorMessage} />
       {screen}
+      {confirmationDialog && (
+        <Modal title={confirmationDialog.title} onClose={() => setConfirmationDialog(null)}>
+          <p>{confirmationDialog.message}</p>
+          <div className="record-actions">
+            <button
+              className={confirmationDialog.isDestructive ? "danger-button" : undefined}
+              disabled={disabled}
+              onClick={() => {
+                const dialog = confirmationDialog;
+                setConfirmationDialog(null);
+                void dialog.onConfirm().catch(() => undefined);
+              }}
+              type="button"
+            >
+              {confirmationDialog.confirmLabel}
+            </button>
+            <button
+              className="secondary-button"
+              disabled={disabled}
+              onClick={() => setConfirmationDialog(null)}
+              type="button"
+            >
+              Cancel
+            </button>
+          </div>
+        </Modal>
+      )}
+      {categoryToEdit && (
+        <Modal title="Edit category" onClose={() => setCategoryToEdit(null)}>
+          <CategoryEditForm
+            category={categoryToEdit}
+            disabled={disabled}
+            onCancel={() => setCategoryToEdit(null)}
+            onSubmit={saveCategory}
+          />
+        </Modal>
+      )}
     </AppShell>
   );
 }
